@@ -5235,8 +5235,15 @@
           data.playlist.menu.push(adult_folder);
         }
         _this.adultFolder = adult_folder; var retro_folder = null, retro_subs = [], sub_groups = {}, sub_roots = {};
+        data.playlist.menu.forEach(function (m) {
+          if (m.custom_folder && Array.isArray(m.subs) && m.subs.length) {
+            sub_groups[m.name] = m.subs.slice();
+            sub_roots[m.name] = m;
+          }
+        });
         data.playlist.menu = data.playlist.menu.filter(function (m) {
           if (m.favorites || m.search || m.adult_folder) return true;
+          if (m.custom_folder) return false;
           if (AutoGroups.isRetroSub(m.name)) { m.retro_sub = true; m.display = String(m.name).replace(/^Ретро · /, ''); retro_subs.push(m); return false; }
           if (m.name == 'Ретро') { retro_folder = m; return false; }
           if (AutoGroups.isSubGroup(m.name)) {
@@ -5249,13 +5256,6 @@
           if (AutoGroups.subMap[m.name]) { sub_roots[m.name] = m; return false; }
           return true;
         });
-        data.playlist.menu.forEach(function (m) {
-          if (m.custom_folder && m.subs && !sub_groups[m.name]) {
-            sub_groups[m.name] = m.subs;
-            sub_roots[m.name] = m;
-          }
-        });
-        data.playlist.menu = data.playlist.menu.filter(function (m) { return !m.custom_folder; });
         Object.keys(sub_groups).forEach(function (rName) {
           var sList = sub_groups[rName], tot = 0;
           sList.forEach(function (x) { tot += x.count || 0; });

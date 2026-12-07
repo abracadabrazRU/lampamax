@@ -601,6 +601,8 @@
           if (v.url) {
             Lampa.Player.play({ title: v.title, url: v.url });
             Lampa.Player.playlist([{ title: v.title, url: v.url }]);
+          } else if (v.embed) {
+            openEmbedFrame(v.embed, v.title);
           } else if (v.vid) {
             openEmbedFrame('https://' + host + '/play/embed/' + v.vid + '/?skinColor=38bdf8', v.title);
           }        });
@@ -652,10 +654,35 @@
             if (typeof mRes === 'string') { try { mRes = JSON.parse(mRes); } catch (e) { mRes = null; } }
             var mList = ((mRes && (mRes.items || (mRes.data && mRes.data.items))) || []).filter(function (x) { return x && (x.embed_url || x.player_url || x.url); }).slice(0, 8).map(function (x) { var emb = x.embed_url || x.player_url || ''; if (emb && emb.indexOf('//') === 0) emb = 'https:' + emb; return { title: x.title || (title + ' — Трейлер'), sub: 'Mail.ru Видео', embed: emb, thumb: x.thumbnail || x.img || (movie && movie.backdrop_path ? Lampa.Api.img(movie.backdrop_path, 'w300') : '') }; });
             if (mList.length) return openSelectModal(mList);
-            openEmbedFrame('https://' + host + '/search/?query=' + q, 'RuTube: ' + title);
-          }, function () { openEmbedFrame('https://' + host + '/search/?query=' + q, 'RuTube: ' + title); });
-        }, function () { openEmbedFrame('https://' + host + '/search/?query=' + q, 'RuTube: ' + title); });
-      }, function () { openEmbedFrame('https://' + host + '/search/?query=' + q, 'RuTube: ' + title); });
+            searchTmdbAndPipedFallback();
+          }, function () { searchTmdbAndPipedFallback(); });
+        }, function () { searchTmdbAndPipedFallback(); });
+      }, function () { searchTmdbAndPipedFallback(); });
+    }
+
+    function searchTmdbAndPipedFallback() {
+      var mType = (movie && (movie.first_air_date || movie.number_of_seasons)) ? 'tv' : 'movie';
+      if (movie && movie.id && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb) {
+        Lampa.Api.sources.tmdb.get(mType + '/' + movie.id + '/videos', {}, function (vRes) {
+          var res = (vRes && Array.isArray(vRes.results)) ? vRes.results : [];
+          if (res.length) {
+            openSelectModal(res.slice(0, 8).map(function (v) {
+              return {
+                title: v.name || (title + ' — Трейлер'),
+                sub: (v.site || 'Видео') + (v.type ? ' · ' + v.type : ''),
+                embed: v.site === 'Vimeo' ? ('https://player.vimeo.' + 'com/video/' + v.key + '?autoplay=1') : ('https://www.youtube.' + 'com/embed/' + v.key + '?autoplay=1&rel=0'),
+                thumb: v.key ? ('https://i.ytimg.' + 'com/vi/' + v.key + '/hqdefault.jpg') : ''
+              };
+            }));
+          } else if (Lampa.Noty && Lampa.Noty.show) {
+            Lampa.Noty.show('Трейлеры не найдены');
+          }
+        }, function () {
+          if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Трейлеры не найдены');
+        });
+      } else if (Lampa.Noty && Lampa.Noty.show) {
+        Lampa.Noty.show('Трейлеры не найдены');
+      }
     }
     var apiAlt = 'https://' + 'rutube.' + 'ru/api/search/video/?query=' + q + '&page=1&per_page=10&format=json';
     var sources = [

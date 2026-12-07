@@ -590,15 +590,15 @@
             }));
             return;
           }
-          copyText(webSearch);
-          if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Ссылка на поиск трейлера в RuTube скопирована');
+          var pop = window.open(webSearch, 'mui_rutube_pc', 'width=1160,height=760,menubar=no,toolbar=no,location=yes,status=no');
+          if (!pop) { copyText(webSearch); if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Разрешите всплывающие окна или вставьте скопированную ссылку'); }
         }, function () {
-          copyText(webSearch);
-          if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Ссылка на поиск трейлера в RuTube скопирована');
+          var pop = window.open(webSearch, 'mui_rutube_pc', 'width=1160,height=760,menubar=no,toolbar=no,location=yes,status=no');
+          if (!pop) { copyText(webSearch); if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Разрешите всплывающие окна или вставьте скопированную ссылку'); }
         });
       } else {
-        copyText(webSearch);
-        if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Ссылка на поиск трейлера в RuTube скопирована');
+        var pop = window.open(webSearch, 'mui_rutube_pc', 'width=1160,height=760,menubar=no,toolbar=no,location=yes,status=no');
+        if (!pop) { copyText(webSearch); if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Разрешите всплывающие окна или вставьте скопированную ссылку'); }
       }
     }
 

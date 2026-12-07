@@ -297,12 +297,12 @@
   function colorizeVotes(root) {
     
     var scope = (root && root !== document) ? root : (document.querySelector('.activity--active') || document);
-    var nodes = scope.querySelectorAll('.card__vote');
+    var nodes = scope.querySelectorAll('.card__vote:not(.mui-vdone)');
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       var rawTxt = (el.textContent || '').trim();
       if (el._muiVoteTxt === rawTxt) continue;
-      el._muiVoteTxt = rawTxt;
+      el._muiVoteTxt = rawTxt; if (rawTxt) el.classList.add('mui-vdone');
       el.classList.remove('mui-vote-high', 'mui-vote-mid', 'mui-vote-low');
       var num = parseFloat(rawTxt.replace(',', '.'));
       if (!isNaN(num) && num > 0) {
@@ -333,6 +333,7 @@
     var appLang = getField('language', 'ru'); if ((appLang === 'ru' || appLang === 'en') && getField('keyboard_default_lang', '') !== appLang) setField('keyboard_default_lang', appLang);
   }
 
+  var _lastThemeSig = '';
   function applyTheme() {
     if (!document.body) return;
     var mode = getField('modern_ui_mode', 'lite');
@@ -340,6 +341,9 @@
     var ae = document.activeElement;
     var isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
     var isLand = isTyping ? document.body.classList.contains('mui-landscape') : (window.matchMedia ? window.matchMedia('(orientation: landscape)').matches : (window.innerWidth > window.innerHeight));
+    var sig = mode + '|' + accent + '|' + (isLand ? 1 : 0) + '|' + window.innerWidth;
+    if (_lastThemeSig === sig) { colorizeVotes(); applyTweaks(); return; }
+    _lastThemeSig = sig;
     document.body.classList.remove('mui-mode-lite', 'mui-mode-pro', 'mui-accent-ice', 'mui-accent-gold', 'mui-accent-emerald', 'mui-accent-rose');
     document.body.classList.add('mui-mode-' + mode);
     document.body.classList.add('mui-accent-' + accent);
@@ -538,37 +542,8 @@
             Lampa.Player.play({ title: v.title, url: v.url });
             Lampa.Player.playlist([{ title: v.title, url: v.url }]);
           } else if (v.vid) {
-            var embedUrl = 'https://' + host + '/play/embed/' + v.vid + '/?skinColor=38bdf8';
-            var wrap = $('<div style="position:fixed;inset:0;z-index:9999;background:#000"><iframe src="' + embedUrl + '" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe><div class="mui-rt-tab" style="position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:11;padding:0.22em 1.1em;border-radius:0 0 0.7em 0.7em;background:rgba(15,20,30,0.55);color:rgba(255,255,255,0.85);font-size:0.8em;cursor:pointer">&#9662;</div><div class="mui-rt-bar" style="position:absolute;top:0;left:0;right:0;z-index:12;display:flex;align-items:center;justify-content:space-between;padding:0.55em 0.9em;background:linear-gradient(180deg,rgba(0,0,0,0.88) 0%,rgba(0,0,0,0) 100%);transition:opacity 0.25s ease,transform 0.25s ease"><div style="font-size:0.95em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:1em;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.8)">' + (v.title || title) + '</div><div class="mui-rt-close selector" style="padding:0.4em 0.95em;border-radius:0.6em;background:rgba(15,20,30,0.9);border:1px solid rgba(255,255,255,0.28);color:#fff;font-weight:700;font-size:0.9em;cursor:pointer;flex-shrink:0">&#10005; Закрыть</div></div></div>');
-            var bar = wrap.find('.mui-rt-bar'), tab = wrap.find('.mui-rt-tab'), hideTimer = null, closed = false, pushedState = false;
-            try { window.history.pushState({ muiRt: 1 }, ''); pushedState = true; } catch (he) {}
-            var showBar = function () {
-              if (closed) return;
-              bar.css({ opacity: '1', transform: 'translateY(0)', pointerEvents: 'auto' });
-              tab.css({ opacity: '0', pointerEvents: 'none' });
-              if (hideTimer) clearTimeout(hideTimer);
-              hideTimer = setTimeout(function () { if (closed) return; bar.css({ opacity: '0', transform: 'translateY(-100%)', pointerEvents: 'none' }); tab.css({ opacity: '1', pointerEvents: 'auto' }); }, 3200);
-            };
-            var onIframeTap = function () { showBar(); setTimeout(function () { try { window.focus(); } catch (fe) {} }, 120); };
-            var onKeyBack = function (ev) { var c = ev && (ev.keyCode || ev.which); if (c === 27 || c === 8 || c === 461 || c === 10009) { if (ev.preventDefault) ev.preventDefault(); closeOverlay(false); } else showBar(); };
-            var onPopState = function () { pushedState = false; closeOverlay(true); };
-            var onKeypad = function (ev) { if (ev && ev.code && (ev.code === 27 || ev.code === 8 || ev.code === 461 || ev.code === 10009)) closeOverlay(false); else showBar(); };
-            var closeOverlay = function (fromPop) {
-              if (closed) return; closed = true; if (hideTimer) clearTimeout(hideTimer);
-              window.removeEventListener('blur', onIframeTap); window.removeEventListener('pointerdown', showBar, true); window.removeEventListener('mousemove', showBar, true); window.removeEventListener('keydown', onKeyBack, true); window.removeEventListener('popstate', onPopState);
-              if (Lampa.Keypad && Lampa.Keypad.listener) { try { Lampa.Keypad.listener.remove('keydown', onKeypad); } catch (ke) {} }
-              wrap.remove(); window._muiCloseRtOverlay = null;
-              if (!fromPop && pushedState) { try { window.history.back(); } catch (be) {} }
-              if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl);
-            };
-            window._muiCloseRtOverlay = function () { closeOverlay(false); };
-            wrap.find('.mui-rt-close').on('click hover:enter', function () { closeOverlay(false); });
-            tab.on('click touchstart', function (e) { if (e && e.stopPropagation) e.stopPropagation(); showBar(); });
-            window.addEventListener('blur', onIframeTap); window.addEventListener('pointerdown', showBar, true); window.addEventListener('mousemove', showBar, true); window.addEventListener('keydown', onKeyBack, true); window.addEventListener('popstate', onPopState);
-            if (Lampa.Keypad && Lampa.Keypad.listener) Lampa.Keypad.listener.follow('keydown', onKeypad);
-            $(document.body).append(wrap); showBar();
-          }
-        });
+            openEmbedFrame('https://' + host + '/play/embed/' + v.vid + '/?skinColor=38bdf8', v.title);
+          }        });
         box.append(row);
       });
       Lampa.Modal.open({
@@ -579,29 +554,49 @@
       });
     }
 
-    function fallbackViaLampaOrCopy() {
-      if (Lampa.Api && typeof Lampa.Api.videos === 'function' && movie && movie.id) {
-        Lampa.Api.videos(movie, function (res) {
-          var vids = (res && res.results) ? res.results : [];
-          var direct = vids.filter(function (x) { return x && x.url && /^https?:\/\//i.test(x.url) && x.site !== 'YouTube'; });
-          if (direct.length) {
-            openSelectModal(direct.slice(0, 6).map(function (x) {
-              return { title: x.name || (title + ' — Трейлер'), sub: (x.site || 'Lampa') + (x.iso_639_1 ? ' · ' + x.iso_639_1.toUpperCase() : ''), url: x.url, thumb: movie.backdrop_path ? Lampa.Api.img(movie.backdrop_path, 'w300') : '' };
-            }));
-            return;
-          }
-          var pop = window.open(webSearch, 'mui_rutube_pc', 'width=1160,height=760,menubar=no,toolbar=no,location=yes,status=no');
-          if (!pop) { copyText(webSearch); if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Разрешите всплывающие окна или вставьте скопированную ссылку'); }
-        }, function () {
-          var pop = window.open(webSearch, 'mui_rutube_pc', 'width=1160,height=760,menubar=no,toolbar=no,location=yes,status=no');
-          if (!pop) { copyText(webSearch); if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Разрешите всплывающие окна или вставьте скопированную ссылку'); }
-        });
-      } else {
-        var pop = window.open(webSearch, 'mui_rutube_pc', 'width=1160,height=760,menubar=no,toolbar=no,location=yes,status=no');
-        if (!pop) { copyText(webSearch); if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Разрешите всплывающие окна или вставьте скопированную ссылку'); }
-      }
+    function openEmbedFrame(embedUrl, vTitle) {
+      var prevCtrl = (Lampa.Controller && Lampa.Controller.enabled) ? Lampa.Controller.enabled().name : 'content';
+      var wrap = $('<div style="position:fixed;inset:0;z-index:9999;background:#000"><iframe src="' + embedUrl + '" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe><div class="mui-rt-tab" style="position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:11;padding:0.22em 1.1em;border-radius:0 0 0.7em 0.7em;background:rgba(15,20,30,0.55);color:rgba(255,255,255,0.85);font-size:0.8em;cursor:pointer">&#9662;</div><div class="mui-rt-bar" style="position:absolute;top:0;left:0;right:0;z-index:12;display:flex;align-items:center;justify-content:space-between;padding:0.55em 0.9em;background:linear-gradient(180deg,rgba(0,0,0,0.88) 0%,rgba(0,0,0,0) 100%);transition:opacity 0.25s ease,transform 0.25s ease"><div style="font-size:0.95em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:1em;color:#fff">' + (vTitle || title) + '</div><div class="mui-rt-close selector" style="padding:0.4em 0.95em;border-radius:0.6em;background:rgba(15,20,30,0.9);border:1px solid rgba(255,255,255,0.28);color:#fff;font-weight:700;font-size:0.9em;cursor:pointer;flex-shrink:0">&#10005; Закрыть</div></div></div>');
+      var bar = wrap.find('.mui-rt-bar'), tab = wrap.find('.mui-rt-tab'), hideTimer = null, closed = false, pushedState = false;
+      try { window.history.pushState({ muiRt: 1 }, ''); pushedState = true; } catch (he) {}
+      var showBar = function () { if (closed) return; bar.css({ opacity: '1', transform: 'translateY(0)', pointerEvents: 'auto' }); tab.css({ opacity: '0', pointerEvents: 'none' }); if (hideTimer) clearTimeout(hideTimer); hideTimer = setTimeout(function () { if (closed) return; bar.css({ opacity: '0', transform: 'translateY(-100%)', pointerEvents: 'none' }); tab.css({ opacity: '1', pointerEvents: 'auto' }); }, 3200); };
+      var onIframeTap = function () { showBar(); setTimeout(function () { try { window.focus(); } catch (fe) {} }, 120); };
+      var onKeyBack = function (ev) { var c = ev && (ev.keyCode || ev.which); if (c === 27 || c === 8 || c === 461 || c === 10009) { if (ev.preventDefault) ev.preventDefault(); closeOverlay(false); } else showBar(); };
+      var onPopState = function () { pushedState = false; closeOverlay(true); };
+      var onKeypad = function (ev) { if (ev && ev.code && (ev.code === 27 || ev.code === 8 || ev.code === 461 || ev.code === 10009)) closeOverlay(false); else showBar(); };
+      var closeOverlay = function (fromPop) { if (closed) return; closed = true; if (hideTimer) clearTimeout(hideTimer); window.removeEventListener('blur', onIframeTap); window.removeEventListener('pointerdown', showBar, true); window.removeEventListener('mousemove', showBar, true); window.removeEventListener('keydown', onKeyBack, true); window.removeEventListener('popstate', onPopState); if (Lampa.Keypad && Lampa.Keypad.listener) { try { Lampa.Keypad.listener.remove('keydown', onKeypad); } catch (ke) {} } wrap.remove(); window._muiCloseRtOverlay = null; if (!fromPop && pushedState) { try { window.history.back(); } catch (be) {} } if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl); };
+      window._muiCloseRtOverlay = function () { closeOverlay(false); };
+      wrap.find('.mui-rt-close').on('click hover:enter', function () { closeOverlay(false); });
+      tab.on('click touchstart', function (e) { if (e && e.stopPropagation) e.stopPropagation(); showBar(); });
+      window.addEventListener('blur', onIframeTap); window.addEventListener('pointerdown', showBar, true); window.addEventListener('mousemove', showBar, true); window.addEventListener('keydown', onKeyBack, true); window.addEventListener('popstate', onPopState);
+      if (Lampa.Keypad && Lampa.Keypad.listener) Lampa.Keypad.listener.follow('keydown', onKeypad);
+      $(document.body).append(wrap); showBar();
     }
 
+    function runRuCascade() {
+      var netK = new Lampa.Reguest(); netK.timeout(4000);
+      netK.silent('https://frontend.vh.yandex.' + 'ru/v23/player_search.json?query=' + q + '&limit=8&from=kinopoisk', function (res) {
+        if (typeof res === 'string') { try { res = JSON.parse(res); } catch (e) { res = null; } }
+        var list = ((res && (res.set || res.items || (res.content && res.content.items))) || []).filter(function (x) { return x && (x.content_url || x.url || x.player_url || x.embed_url); }).slice(0, 8).map(function (x) {
+          var dUrl = (x.content_url && /\.m3u8|\.mp4/i.test(x.content_url)) ? x.content_url : '', eUrl = x.embed_url || x.player_url || (!dUrl ? (x.content_url || x.url || '') : '');
+          if (eUrl && eUrl.indexOf('//') === 0) eUrl = 'https:' + eUrl;
+          return { title: x.title || (title + ' — Трейлер (Кинопоиск)'), sub: 'Кинопоиск / Яндекс.Видео', url: dUrl, embed: eUrl, thumb: x.thumbnail || x.cover || (movie && movie.backdrop_path ? Lampa.Api.img(movie.backdrop_path, 'w300') : '') };
+        });
+        if (list.length) return openSelectModal(list);
+        var netVk = new Lampa.Reguest(); netVk.timeout(4000);
+        netVk.silent('https://vk.' + 'com/al_video.php?act=search_video&al=1&q=' + q, function (vRes) {
+          var vList = []; try { var str = typeof vRes === 'string' ? vRes : JSON.stringify(vRes), rx = /video(-?\d+_\d+)/g, m, seen = {}; while ((m = rx.exec(str)) !== null && vList.length < 6) { if (seen[m[1]]) continue; seen[m[1]] = 1; var pts = m[1].split('_'); vList.push({ title: title + ' — Трейлер (VK #' + (vList.length + 1) + ')', sub: 'VK Видео', embed: 'https://vk.' + 'com/video_ext.php?oid=' + pts[0] + '&id=' + pts[1] + '&hd=2', thumb: (movie && movie.backdrop_path) ? Lampa.Api.img(movie.backdrop_path, 'w300') : '' }); } } catch (ve) {}
+          if (vList.length) return openSelectModal(vList);
+          var netM = new Lampa.Reguest(); netM.timeout(4000);
+          netM.silent('https://my.mail.' + 'ru/cgi-bin/video/search?q=' + q + '&limit=8&ajax=1', function (mRes) {
+            if (typeof mRes === 'string') { try { mRes = JSON.parse(mRes); } catch (e) { mRes = null; } }
+            var mList = ((mRes && (mRes.items || (mRes.data && mRes.data.items))) || []).filter(function (x) { return x && (x.embed_url || x.player_url || x.url); }).slice(0, 8).map(function (x) { var emb = x.embed_url || x.player_url || ''; if (emb && emb.indexOf('//') === 0) emb = 'https:' + emb; return { title: x.title || (title + ' — Трейлер'), sub: 'Mail.ru Видео', embed: emb, thumb: x.thumbnail || x.img || (movie && movie.backdrop_path ? Lampa.Api.img(movie.backdrop_path, 'w300') : '') }; });
+            if (mList.length) return openSelectModal(mList);
+            if (Lampa.Search && typeof Lampa.Search.open === 'function') Lampa.Search.open({ input: queryStr }); else openEmbedFrame('https://my.mail.' + 'ru/video/search?q=' + q, 'Поиск: ' + title);
+          }, function () { if (Lampa.Search && typeof Lampa.Search.open === 'function') Lampa.Search.open({ input: queryStr }); });
+        }, function () { if (Lampa.Search && typeof Lampa.Search.open === 'function') Lampa.Search.open({ input: queryStr }); });
+      }, function () { if (Lampa.Search && typeof Lampa.Search.open === 'function') Lampa.Search.open({ input: queryStr }); });
+    }
     var apiAlt = 'https://' + 'rutube.' + 'ru/api/search/video/?query=' + q + '&page=1&per_page=10&format=json';
     var sources = [
       apiSearch,
@@ -613,7 +608,7 @@
     var done = false, left = sources.length;
     sources.forEach(function (srcUrl, idx) {
       var net = new Lampa.Reguest();
-      net.timeout(6000);
+      net.timeout(4500);
       var reqFn = (idx === 0 && typeof net.native === 'function') ? net.native.bind(net) : net.silent.bind(net);
       reqFn(srcUrl, function (data) {
         if (done) return;
@@ -632,9 +627,9 @@
               thumb: v.thumbnail_url || ''
             };
           }));
-        } else if (--left === 0 && !done) fallbackViaLampaOrCopy();
+        } else if (--left === 0 && !done) runRuCascade();
       }, function () {
-        if (--left === 0 && !done) fallbackViaLampaOrCopy();
+        if (--left === 0 && !done) runRuCascade();
       });
     });
   }
@@ -738,7 +733,7 @@
 
     Lampa.SettingsApi.addParam({
       component: 'modern_ui',
-      param: { name: 'modern_ui_trailer_source', type: 'select', values: { ask: 'Спрашивать (RuTube или YouTube)', rutube: 'Всегда RuTube (без VPN)', 'default': 'Всегда YouTube (штатный)' }, 'default': 'ask' },
+      param: { name: 'modern_ui_trailer_source', type: 'select', values: { ask: 'Спрашивать (RuTube или YouTube)', rutube: 'Российские сервисы (RuTube → Кинопоиск → VK → Mail.ru)', 'default': 'Всегда YouTube (штатный)' }, 'default': 'rutube' },
       field: { name: 'Источник трейлеров для фильмов' }
     });
 
@@ -778,7 +773,7 @@
         setField('modern_ui_hide_dups', true);
         setField('modern_ui_clock_pos', 'tr');
         setField('modern_ui_back_btn', 'auto');
-        setField('modern_ui_trailer_source', 'ask');
+        setField('modern_ui_trailer_source', 'rutube');
         applyTheme();
         if (Lampa.Settings && typeof Lampa.Settings.update === 'function') Lampa.Settings.update();
         if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Настройки интерфейса сброшены');
@@ -949,7 +944,7 @@
       if (!trBtn) {
         var btns = scope.querySelector('.full-start__buttons, .full-start-new__buttons');
         if (btns && !btns.querySelector('.mui-custom-trailer')) {
-          var customTr = $('<div class="full-start__button selector view--trailer button--trailer mui-custom-trailer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>');
+          var customTr = $('<div class="full-start__button selector view--trailer button--trailer mui-custom-trailer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Трейлеры</span></div>');
           var moreBtn = btns.querySelector('.button--options');
           if (moreBtn) $(moreBtn).before(customTr); else $(btns).append(customTr);
           trBtn = customTr[0];
@@ -969,6 +964,8 @@
       }
       if (trBtn && !trBtn._muiTrHooked) {
         trBtn._muiTrHooked = true;
+        var sp = trBtn.querySelector('span');
+        if (sp) sp.textContent = 'Трейлеры';
         $(trBtn).on('hover:enter', function (e) {
           if (trBtn._muiBypass) { trBtn._muiBypass = false; return; }
           var src = getField('modern_ui_trailer_source', 'ask');
@@ -4292,21 +4289,25 @@
         this.title.text(Utils.clearChannelName(channel.name));
         this.group(channel, Utils.clearMenuName(channel.group || Lampa.Lang.translate('player_unknown')));
         this.wait_for = channel.name;
+        if (this._epgDebounce) clearTimeout(this._epgDebounce);
 
         if (channel.id || Compat.field('iptv_guide_custom')) {
           this.progm.text(Lampa.Lang.translate('loading') + '...');
-          Api.program({
-            name: channel.name,
-            channel_id: channel.id,
-            time: EPG.time(channel),
-            tvg: channel.tvg
-          }).then(function (program) {
-            if (_this2.wait_for == channel.name) {
-              if (program.length) _this2.program(channel, program);else _this2.empty();
-            }
-          })["catch"](function (e) {
-            _this2.empty();
-          });
+          this._epgDebounce = setTimeout(function () {
+            if (_this2.wait_for !== channel.name) return;
+            Api.program({
+              name: channel.name,
+              channel_id: channel.id,
+              time: EPG.time(channel),
+              tvg: channel.tvg
+            }).then(function (program) {
+              if (_this2.wait_for == channel.name) {
+                if (program.length) _this2.program(channel, program);else _this2.empty();
+              }
+            })["catch"](function () {
+              if (_this2.wait_for == channel.name) _this2.empty();
+            });
+          }, 120);
         } else {
           this.empty();
         }

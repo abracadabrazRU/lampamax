@@ -5244,7 +5244,7 @@
         });
         Lampa.Arrays.insert(data.playlist.menu, 0, search_item);
         var favorites = this.favorites(data.playlist.channels);
-        var category = Pilot.notebook('category');
+        var _catMins = parseInt(Compat.field('iptv_category_ttl', '30'), 10); var _catTs = parseInt(Pilot.notebook('category_ts') || 0, 10); if (_catMins === 0 || (_catMins > 0 && _catTs && Date.now() - _catTs > _catMins * 60000)) { Pilot.notebook('category', 'all'); } var category = Pilot.notebook('category');
         Lampa.Arrays.insert(data.playlist.menu, 0, {
           name: Lampa.Lang.translate('settings_input_links'),
           count: favorites.length,
@@ -5509,7 +5509,7 @@
             }
             var load = function load() {
               try {
-                Pilot.notebook('category', menu.name || 'all');
+                Pilot.notebook('category', menu.name || 'all'); Pilot.notebook('category_ts', Date.now());
                 if (!data.playlist._groupMap) {
                   var gm = {};
                   for (var gi = 0; gi < data.playlist.channels.length; gi++) {
@@ -7516,7 +7516,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
         if (window.cub_iptv_rebuild) window.cub_iptv_rebuild();
       }
     });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_channel_sort', type: 'select', values: { "default": '#{iptv_param_sort_default}', name: '#{iptv_param_sort_alphabet}', hd: '#{iptv_param_sort_hd}', hd_alpha: '#{iptv_param_sort_hd_alpha}' }, "default": 'name' }, field: { name: Lampa.Lang.translate('iptv_param_channel_sort') }, onChange: function () { if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload(); } });
+    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_category_ttl', type: 'select', values: { '0': 'Всегда «Все каналы»', '15': 'Через 15 минут', '30': 'Через 30 минут', '120': 'Через 2 часа', '-1': 'Помнить всегда' }, "default": '30' }, field: { name: 'Сброс папки на «Все каналы»' } }); Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_channel_sort', type: 'select', values: { "default": '#{iptv_param_sort_default}', name: '#{iptv_param_sort_alphabet}', hd: '#{iptv_param_sort_hd}', hd_alpha: '#{iptv_param_sort_hd_alpha}' }, "default": 'name' }, field: { name: Lampa.Lang.translate('iptv_param_channel_sort') }, onChange: function () { if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_only_hd', type: 'trigger', "default": false }, field: { name: Lampa.Lang.translate('iptv_param_only_hd') }, onChange: function () { Filters.reload(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_only_rec', type: 'trigger', "default": false }, field: { name: Lampa.Lang.translate('iptv_param_only_rec') }, onChange: function () { Filters.reload(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_view_in_main', type: 'trigger', "default": true }, field: { name: Lampa.Lang.translate('iptv_param_view_in_main') } });

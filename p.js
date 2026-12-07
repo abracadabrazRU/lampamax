@@ -1171,7 +1171,7 @@
         else if (document.body.classList.contains('settings--open') || document.body.classList.contains('selectbox--open') || document.body.classList.contains('modal--open')) closeHangingSettings();
         else (Lampa.Activity.backward ? Lampa.Activity.backward() : Lampa.Activity.back());
       });
-      if (!window._muiSettingsBackdropFix) {
+      if (false && !window._muiSettingsBackdropFix) {
         window._muiSettingsBackdropFix = true;
         document.addEventListener('click', function (ev) {
           if (!document.body || !document.body.classList.contains('settings--open')) return;

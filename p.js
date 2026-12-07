@@ -6900,13 +6900,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
   function nextChunk() {
     if (chunk_parse || this_res === null) return;
     chunk_parse = true;
-    var len = this_res.responseText.length;
-    var maxPos = Math.min(cur_pos + maxChunkSize, len);
-
-    if (maxPos > cur_pos) {
-      var finish = load_end && maxPos === len;
-      try {
-        dcmpStrm.push(str2ab(this_res.responseText.substring(cur_pos, maxPos)), finish);
+    var buf = this_res.response ? new Uint8Array(this_res.response) : new Uint8Array(0); var len = buf.length; var maxPos = Math.min(cur_pos + 65536, len); if (maxPos > cur_pos) { var finish = load_end && maxPos === len; try { dcmpStrm.push(buf.subarray(cur_pos, maxPos), finish);
       } catch (gzErr) {
         parseFinish();
         listener.send('error', { text: (gzErr && gzErr.message) || 'Bad EPG archive' });
@@ -7057,9 +7051,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     dcmpStrm = new UnpackStream.Decompress(function (chunk, _final2) {
       utfDecode.push(chunk, _final2);
     });
-    xhr.open('get', url);
-    xhr.responseType = 'text';
-    xhr.overrideMimeType('text\/plain; charset=x-user-defined');
+    xhr.open('get', url); xhr.responseType = 'arraybuffer';
 
     xhr.onreadystatechange = function () {
       if (xhr.readyState === 2) {
@@ -7112,8 +7104,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       key: "init",
       value: function init() {
         var _this = this;
-        if (Compat.field('iptv_guide_url').indexOf('iptvx.one')>=0) { Compat.set('iptv_guide_url', ''); Compat.set('iptv_guide_custom', false); }
-        if (Compat.field('iptv_guide_update_after_start')) this.update();
+        var curG = Compat.field('iptv_guide_url'); if (!curG || curG.indexOf('iptvx.one')>=0 || curG.indexOf('it999')>=0) { Compat.set('iptv_guide_custom', true); Compat.set('iptv_guide_url', 'https://epg.one/epg2.xml.gz'); } if (Compat.field('iptv_guide_update_after_start') || !(Compat.object('iptv_guide_updated_status').time)) this.update();
         if (this.update_timer) clearInterval(this.update_timer);
         this.update_timer = setInterval(function () {
           var lastupdate = Compat.object('iptv_guide_updated_status').time || 0;
@@ -8007,7 +7998,6 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     } catch (e) {}
     return false;
   }
-
   function applyStartScreen() {
     if (window._lampamaxStartApplied) return;
     window._lampamaxStartApplied = true;

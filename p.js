@@ -2012,7 +2012,7 @@
       return Filters.sort(out);
     },
     isOldCartoons: function(ch){if(ch._ioc!==undefined)return ch._ioc;var n=String(ch.name||''),g=String(ch._group_original||ch.group||'');if(!AutoGroups.kidsRx.test(n.toLowerCase())&&!/детск|мульт|kids|child|cartoon|анимац/i.test(g))return ch._ioc=false;return ch._ioc=/(^|[^а-яёa-z0-9])(ссср|ussr|советск|союзмульт|vhs|вхс|ретро|retro|ностальг|oldschool|old school|old|vintage|винтаж|classic|классик|50s|60s|70s|80s|90s|50-?х|60-?х|70-?х|80-?х|90-?х|80-?е|90-?е|назад в|привет из|в гостях у сказки|ну, погоди|простоквашино|винни-?пух|чебурашк|крокодил гена|леопольд|карлсон|бременск|фитиль|том и джерри|tom and jerry|утиные истории|чип и дейл|мишки гамми|чудеса на виражах|чёрный плащ|черный плащ|скуби-?ду|пчёлка майя|пчелка майя|розовая пантера|смурфик|суперкрошки|тимон и пумба|вуди вудпекер|аладдин|русалочк|101 далматинец|охотники за привидениями|черепашки-?ниндзя|микки маус|дональд дак|багз банни|looney tunes|флинтстоун)($|[^а-яёa-z0-9])/i.test(n);},
-    isRetro: function(ch){if(ch._ir!==undefined)return ch._ir;if(Filters.isOldCartoons(ch))return ch._ir=false;var n=String(ch.name||''),g=String(ch._group_original||ch.group||'');if(AutoGroups.kidsRx.test(n.toLowerCase())||/детск|мульт|kids|child|cartoon|анимац/i.test(g)||/(202[0-9]|новинк|премьер|^радио |\bfm\b)/i.test(n))return ch._ir=false;return ch._ir=/(^|[^а-яёa-z0-9])(ссср|ussr|советск|мосфильм|ленфильм|одесск|горького|рижск|беларусьфильм|довженко|свердловск|грузия-?фильм|узбекфильм|казахфильм|госфильмофонд|золотой фонд|золотая коллекция|киноклассика|киноплёнк|кинопленк|старый телевизор|vhs|вхс|ретро|retro|ностальг|oldschool|old school|old|vintage|винтаж|classic|классик|машина времени|далекое и близкое|ля-?минор|мелодия|xx век|20 век|50s|60s|70s|80s|90s|50-?х|60-?х|70-?х|80-?х|90-?х|80-?е|90-?е|назад в|привет из|крутые 90|лихие 90|родом из|сделано в|1941|1945|каламбур|маски шоу|городок|аншлаг|кривое зеркало|фитиль|гайдай|рязанов|данелия|тарковск|меньшов|луи де фюнес|пьер ришар|бельмондо|ален делон|чаплин|высоцкий|цой|день победы|наша победа|шлягер|магнитофон|граммофон|дискотека 70|дискотека 80|дискотека 90|супердискотека|хит 80|хит 90)($|[^а-яёa-z0-9])/i.test(n)||/(^|[^а-яёa-z0-9])(ссср|ussr|ретро|retro|ностальг|vhs|советск|классик|старое кино|архив|эра vhs)($|[^а-яёa-z0-9])/i.test(g);},
+    isRetro: function(ch){if(ch._ir!==undefined)return ch._ir;if(Filters.isOldCartoons(ch))return ch._ir=false;var n=String(ch.name||''),g=String(ch._group_original||ch.group||'');if(!/(^|[^а-яёa-z0-9])(ссср|ussr|советск|мосфильм|ленфильм|киноклассика|ретро|retro)($|[^а-яёa-z0-9])/i.test(n)&&(AutoGroups.kidsRx.test(n.toLowerCase())||/детск|мульт|kids|child|cartoon|анимац/i.test(g)||/(202[0-9]|новинк|премьер|^радио |\bfm\b)/i.test(n)))return ch._ir=false;return ch._ir=/(^|[^а-яёa-z0-9])(ссср|ussr|советск|мосфильм|ленфильм|одесск|горького|рижск|беларусьфильм|довженко|свердловск|грузия-?фильм|узбекфильм|казахфильм|госфильмофонд|золотой фонд|золотая коллекция|киноклассика|киноплёнк|кинопленк|старый телевизор|vhs|вхс|ретро|retro|ностальг|oldschool|old school|old|vintage|винтаж|classic|классик|машина времени|далекое и близкое|ля-?минор|мелодия|xx век|20 век|50s|60s|70s|80s|90s|50-?х|60-?х|70-?х|80-?х|90-?х|80-?е|90-?е|назад в|привет из|крутые 90|лихие 90|родом из|сделано в|1941|1945|каламбур|маски шоу|городок|аншлаг|кривое зеркало|фитиль|гайдай|рязанов|данелия|тарковск|меньшов|луи де фюнес|пьер ришар|бельмондо|ален делон|чаплин|высоцкий|цой|день победы|наша победа|шлягер|магнитофон|граммофон|дискотека 70|дискотека 80|дискотека 90|супердискотека|хит 80|хит 90)($|[^а-яёa-z0-9])/i.test(n)||/(^|[^а-яёa-z0-9])(ссср|ussr|ретро|retro|ностальг|vhs|советск|классик|старое кино|архив|эра vhs)($|[^а-яёa-z0-9])/i.test(g);},
     isHD: function isHD(channel) {
       if (HDMark.find(channel)) return true;
       if (channel._dedup_quality === 'uhd' || channel._dedup_quality === 'fhd' || channel._dedup_quality === 'hd') return true;
@@ -2031,7 +2031,7 @@
       var res = false;
 
       // Явные маркеры русскоязычного канала (защита от ложных срабатываний)
-      var hasRu = /(русск|russian|наш[аеи]?\b|\bru\b|\brus\b|россия|москва|ссср|советск)/i.test(low);
+      var hasRu = /(русск|russian|наш[аеи]?\b|\bru\b|\brus\b|россия|москва|ссср|советск|english class|english club)/i.test(low);
 
       if (!hasRu) {
         // 1. Языковые пометки в названии (English, Deutsch, Turkish, Polish и др.)
@@ -2049,6 +2049,7 @@
       }
 
       // 4. Коды стран в префиксах, скобках и суффиксах (UA, US, UK, DE, PL, TR, KZ и др.)
+      if (!res && !hasRu && /\b(?:ukr|eng|usa|ger|fra|ita|esp|tur|pol|kaz|blr)\b/i.test(low)) res = true;
       if (!res) {
         var codes = '|UA|US|UK|USA|GB|IT|PL|ES|GR|TR|PK|KZ|NL|DE|PT|IL|CZ|BY|AU|FR|HU|SE|CN|BG|AR|MX|JP|RO|RS|MD|GE|AM|AZ|UZ|LT|LV|EE|IN|IR|SA|AE|EG|CA|BR|KR|CH|AT|BE|NO|DK|FI|IE|NZ|TH|VN|ID|MY|PH|SG|TW|HK|CO|CL|PE|VE|ZA|NG|KE|QA|KW|OM|BH|JO|LB|MA|TN|DZ|AL|MK|HR|SI|SK|BA|ME|KG|TJ|TM|';
         var pfx = raw.match(/^(?:\[([a-zA-Z]{2,3})\]|\(([a-zA-Z]{2,3})\)|([a-zA-Z]{2,3})(?:\s*[:|\-\/]\s*|\s+(?=[A-Z0-9])))/);
@@ -2182,12 +2183,13 @@
       this.rules = [
         [rx(['^радио ']), 'Музыка'],
         [rx(['venera.*космос','venera.*подводная одиссея']), 'Познавательные'],
-        [rx(['venera.*экстрасенс']), 'Развлекательные'],
+        [rx(['venera.*экстрасенс','liberty (?:занавес|шоу)']), 'Развлекательные'],
+        [rx(['venera.*очень странные']), 'Кино и Сериалы'],
         [rx(['(?:venera|cineman|mm|liberty).*(?:бивис|гриффины|family guy|рик и морти|южный парк|south park)']), 'Детские'],
         [rx(['^(?:box|vf|liberty|mytv|veles|yosso|ms|citrus|magic|mm) .*(?:anime|аниме|kids|disney|дисней|toons|animated|cartoon|мульт)']), 'Детские'],
-        [rx(['^(?:box|vf|z!|tviksel|veles|yosso|mm|liberty) .*(?:music|музык|rock|рок|rap|рэп|metal|metall|шансон|караоке|dj set|relax|хит-парад|балет опера|поп-музык|диско)|^box lo-fi']), 'Музыка'],
+        [rx(['^(?:box|vf|z!|tviksel|veles|yosso|mm|liberty)\s*.*(?:music|музык|rock|рок|rap|рэп|metal|metall|шансон|караоке|dj set|relax|хит-парад|балет опера|поп-музык|диско)|^box lo-fi']), 'Музыка'],
         [rx(['^(?:box|strahtv|bcu|mm|vf|liberty|veles|yosso|cineman) .*(?:sport|спорт|mma|wwe|ufc|бокс|футбол|хоккей|be on edge)']), 'Спорт'],
-        [rx(['^(?:box|vf|mm|z!|yosso|vhs-ка|bcu|liberty|cineman) .*(?:авто|autotrend|охота|рыбалка|стройка|повар|gurman|food|еда|кулинар|путешеств|travel|наука|science|истори|history|космос|открытия|макромир|мегамир|микромир|nature|природ|животн|military|biography|translation|научпоп|фитнес)']), 'Познавательные'],
+        [rx(['^(?:box|vf|mm|z!|yosso|vhs-ка|bcu|liberty|cineman)\s*.*(?:авто|autotrend|охота|рыбалка|стройка|повар|gurman|food|еда|кулинар|путешеств|travel|наука|science|истори|history|космос|открытия|макромир|мегамир|микромир|nature|природ|животн|military|biography|translation|научпоп|фитнес)']), 'Познавательные'],
         [rx(['^vf (?:кухня|баня)$']), 'Развлекательные'],
         [rx(['^start world']), 'Кино и Сериалы'],
         [rx(['^8 канал']), 'Федеральные'],
@@ -2197,7 +2199,7 @@
         [rx(['матч','футбол','хоккей','бокс','бойцов','борьб','спорт','#кхл','ufc','wwe','boxing','fight','eurosport','сетанта','setanta','теннис','tennis','биатлон','фигурн','гольф','golf','снукер','дартс','geo super','okko','окко','dazn','espn','bein','sky sport','arena sport','удар','#мяч','волейбол','старт','триколор спорт','vip sport','pimple','fint ga','betking','fuel tv','extreme sports','red bull','qazsport','qsport','живи!','живи активно','russian extreme','mma-tv','sportcast','sr sport','be on edge','v sport','vital sport','tivibu','tnt sports','tring sport','trt spor','cytavision','eleven sports','fox sports','magenta sport','nova sport','spor smart','canal 11','liverpool','benfica']), 'Спорт'],
         [rx(['кино','фильм','movie','cinema','сериал','синема','tv1000','kino','рязанов','ностальг','amedia','viju','hbo','netflix','marvel','#dc','\.black','\.red','\.sci-fi','4ever','9-1-1','bollywood','detectivejam','familyjam','#fan','flixsnip','#fx','hd media','hollywood','now series','saga tv','scream','shot tv','start air','sumiko','trash','ultra hd cinema','vesna','viasat','fox','paramount','syfy','sony','universal','amc','mgm','spike','блокбастер','госфильмофонд','день победы','дом кино','дорама','душевное','еврокино','иллюзион','индийское','#индия','камеди','кинеко','кион хит','комедийное','#комедия','лавстори','любимое','мир сериала','мосфильм','мужское','наше hd','наше мужское','наше новое','#нст','нтв хит','остросюжетное','победа','премиальное','про любовь','родное кино','романтичное','русский бестселлер','русский детектив','русский иллюзион','русский роман','сапфир','советская киноклассика','страшное','тв 21','твое тв','феникс плюс','хит hd','шокирующее']), 'Кино и Сериалы'],
         [rx(['da vinci','вегетариан','космическ','психолог','здоров','загородн','#успех','кто есть кто','#патриот','#ратник','мир вокруг','#орел и решка','драйв','#арсенал','зоопарк','аппетит','журнал','#повар','rt ?док','rt ?doc','discovery','nat ?geo','national geo','animal planet','истори','наук','познан','знани','365 дней','техно','техник','#охот','рыбал','кулинар','готовим','усадьба','#дача','#авто','путешеств','travel','вокруг света','планета','загадки','тайн','природ','животн','explor','documentar','мода','#еда','вкусн','оружие','стройк','егэ','бобёр','бобер','дикий','дикая','моя планета','моя стихия','поехали','телекафе','точка отрыва','tlc','hgtv','investigation','океан','нано','terra','museum','food','outdoor','вопросы и ответы','глазами туриста','диалоги о рыбалке','доктор','домашние животные','зоо тв','криминальное','кто куда','мужской','наша сибирь','наша тема','пёс и ко','про бизнес','ржд тв','т24','тбв','точка\.рф','трофей','успех','big planet','curiosity','english class','english club','fashion','home 4k','love nature','#nano','rtg','sea tv','univer tv','world fashion','#арт','большая азия','#вкус','#время','калейдоскоп','конгресс тв','#кухня','#легенда','#мама','наше наследие','нтв право','нтв стиль','первый российский национальный','#тайна']), 'Познавательные'],
-        [rx(['рбк','извести','вести','вестник','news','новост','cnn','bbc','#dw','deutsche welle','france 24','al ?jazeera','дождь','деловой','бизнес','business','bloomberg','информ','rtvi','настоящее время','лдпр','красная линия','#вместе-?рф','москва 24','euronews','cgtn','nhk','экоспаскоми','центральное телевидение','крик тв','#rt','инфоканал','ртр планета']), 'Новостные'],
+        [rx(['рбк','извести','вести','вестник','news','новост','cnn','bbc','#dw','deutsche welle','france 24','al ?jazeera','дождь','деловой','бизнес','business','bloomberg','информ','rtvi','настоящее время','лдпр','красная линия','#вместе-?рф','москва 24','euronews','cgtn','nhk','центральное телевидение','крик тв','#rt','инфоканал','ртр планета']), 'Новостные'],
         [rx(['#че','#ю','2x2','#тв ?-?3','#тнт4','пятниц','#суббота','юмор','шоу','позитив','сарафан','смех','анекдот','прикол','#квн','каламбур','маски шоу','уральские пельмени','однажды в россии','баня','ключ','солнце','театр','лапки live','женский журнал','большой эфир','продвижение','gags','dtx','epic','luxury','myzen','quadro','зал суда','перец','плюс/минус 16','ю тв']), 'Развлекательные'],
         [rx(['спас','#союз','никея','православ','христиан','церков','псалм','молитв','gospel','ewtn','#cbn','радонеж','#вера','#бог','коран','мусульман','намаз','мечет','islam','#собор','#храм','#надежда','хузур','#открытый мир','gnc']), 'Религиозные'],
         [rx(['#первый','#россия','#нтв','#тнт(?! ?4)','#рен ?тв','ren ?tv','#пятый','#звезда','#стс','домашний','#мир','твц','#тв ?-?ц','#отр','культура','#тв ?центр','санкт','ртр']), 'Федеральные'],
@@ -2307,7 +2309,7 @@
         fn: function(n, o) {
           if (/(horror|ужас|thriller|триллер|zombie|зомби|ghost|scream|страх|фобия|кинг|американская история|ходячие|байки из склепа|затмение|нуар|insomnia)/i.test(n)) return 'Ужасы и Триллеры';
           if (/(fantastic|фантаст|fantasy|фэнтези|marvel|dc|comics|супергеро|cyber|киберпанк|ufo|космо|сверхъестеств|x-files|mystic|мифолог|гарри поттер|властелин колец|звездные войны|star wars|терминатор|adventure|приключен)/i.test(n)) return 'Фантастика, Фэнтези и Комиксы';
-          if (/(action|боевик|criminal|криминал|gangster|detective|детектив|след|ментовские|полицейский|пёс|агата кристи|007|spy|catastrophe|катастроф|mayday|air crash|western|вестерн|ковбой|военн|victory|1941|джеки чан|кунг-фу|budo)/i.test(n)) return 'Боевики, Криминал и Военные';
+          if (/(action|боевик|criminal|криминал|prisons|gangster|detective|детектив|след|ментовские|полицейский|пёс|агата кристи|007|spy|catastrophe|катастроф|mayday|air crash|western|вестерн|ковбой|военн|victory|1941|джеки чан|кунг-фу|budo)/i.test(n)) return 'Боевики, Криминал и Военные';
           if (/(comedy|комед|юмор|humor|стендап|standup|fun|smile|забавн|ситком|sitcom|друзья|теория большого|клиника|два с половиной|интерны|универ|воронины|сваты|счастливы вместе|реальные пацаны|сашатаня|наша раша|comedy woman|ёлки|новогодн)/i.test(n)) return 'Комедии и Юмор';
           if (/(drama|драма|melodrama|мелодрам|мюзикл|musical|romantic|love|лавстори|family|семейн|сказк|истор|history|трагич|арт-хаус|art house|инди|турк|турци|великолепный век)/i.test(n)) return 'Драмы, Мелодрамы и Семейное';
           if (/(series|сериал|miniseries|ruserial|игра престолов|доктор хаус|карточный домик|секс в большом|чернобыль|скорая помощь|лесник|ольга|громовы)/i.test(n)) return 'Сериалы (Подборки)';
@@ -3794,7 +3796,7 @@
           });
         };
         var loadEPG = function loadEPG(id, call) {
-          DB.getDataAnyCase('epg', id, 60 * 24 * days).then(function (epg) {
+          DB.getDataAnyCase('epg', id, Compat.field('iptv_guide_custom') ? (60 * 24 * days) : 180).then(function (epg) {
             if (epg) resolve(epg);else call();
           }, function () {
             call();
@@ -4363,7 +4365,7 @@
           var progEl = document.createElement("div"); progEl.addClass("iptv-channel__prog"); progEl.text(Lampa.Lang.translate("iptv_noprogram"));
           var progressWrap = document.createElement("div"); progressWrap.addClass("iptv-channel__progress");
           var progressFill = document.createElement("div"); progressWrap.append(progressFill);
-          info.append(titleRow); info.append(progEl);
+          info.append(titleRow);
           var renderFallbackBadge = function () {
             if (logoBox._fbDone) return;
             logoBox._fbDone = true;
@@ -6077,7 +6079,7 @@
           if (!this.raw_channels && Array.isArray(data.playlist.channels)) {
             this.raw_channels = data.playlist.channels.slice();
             window.cub_iptv_raw_channels = this.raw_channels;
-            if (this.raw_channels.length) { var _rc = this.raw_channels; setTimeout(function () { try { Guide.setChannels(_rc); var _epgU = data.playlist.epg_url || ''; if (_epgU && !Compat.field('iptv_guide_url') && !window.iptv_guide_update_process) { Guide.update(null, _epgU); } else if (!_epgU && !Compat.field('iptv_guide_url') && !window.iptv_guide_update_process && data.url) { Api.m3uClient(data.url).then(function(p2){ var u2 = p2 && p2.playlist && p2.playlist.epg_url; if (u2 && !window.iptv_guide_update_process) { data.playlist.epg_url = u2; Guide.update(null, u2); } })["catch"](function(){}); } } catch (ge) {} }, 1500); }
+            if (this.raw_channels.length) { var _rc = this.raw_channels; setTimeout(function () { try { Guide.setChannels(_rc);  } catch (ge) {} }, 1500); }
           }
           if (this.raw_channels) {
             var work = this.raw_channels.slice();
@@ -6866,7 +6868,13 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
   function nextChunk() {
     if (chunk_parse || this_res === null) return;
     chunk_parse = true;
-    var buf = this_res.response ? new Uint8Array(this_res.response) : new Uint8Array(0); var len = buf.length; var maxPos = Math.min(cur_pos + 65536, len); if (maxPos > cur_pos) { var finish = load_end && maxPos === len; try { dcmpStrm.push(buf.subarray(cur_pos, maxPos), finish);
+    var len = this_res.responseText.length;
+    var maxPos = Math.min(cur_pos + maxChunkSize, len);
+
+    if (maxPos > cur_pos) {
+      var finish = load_end && maxPos === len;
+      try {
+        dcmpStrm.push(str2ab(this_res.responseText.substring(cur_pos, maxPos)), finish);
       } catch (gzErr) {
         parseFinish();
         listener.send('error', { text: (gzErr && gzErr.message) || 'Bad EPG archive' });
@@ -7017,7 +7025,9 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     dcmpStrm = new UnpackStream.Decompress(function (chunk, _final2) {
       utfDecode.push(chunk, _final2);
     });
-    xhr.open('get', url); xhr.responseType = 'arraybuffer';
+    xhr.open('get', url);
+    xhr.responseType = 'text';
+    xhr.overrideMimeType('text\/plain; charset=x-user-defined');
 
     xhr.onreadystatechange = function () {
       if (xhr.readyState === 2) {
@@ -7074,7 +7084,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       key: "init",
       value: function init() {
         var _this = this;
-        var curG = Compat.field('iptv_guide_url'); if (!curG || curG.indexOf('https://https://')>=0 || curG.indexOf('iptvx.one')>=0 || curG.indexOf('it999')>=0) { Compat.set('iptv_guide_custom', true); Compat.set('iptv_guide_url', 'https://raw.githubusercontent.com/kilvn/iptv/master/epg.xml.gz'); } if (Compat.field('iptv_guide_update_after_start') || !(Compat.object('iptv_guide_updated_status').time)) this.update();
+        var curG = Compat.field('iptv_guide_url'); if (curG && (curG.indexOf('githubusercontent')>=0 || curG.indexOf('kilvn')>=0 || curG.indexOf('iptvx.one')>=0 || curG.indexOf('epg.one')>=0)) { Compat.set('iptv_guide_url', ''); Compat.set('iptv_guide_custom', false); Compat.set('iptv_guide_updated_status', {}); } if (Compat.field('iptv_guide_update_after_start')) this.update();
         if (this.update_timer) clearInterval(this.update_timer);
         this.update_timer = setInterval(function () {
           var st = Compat.object('iptv_guide_updated_status');
@@ -7355,7 +7365,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       'body.iptv-design-adaptive_pro .iptv-channel__logo-box{width:3.1em;height:3.1em;border-radius:0.75em;background:rgba(12,14,20,0.55);border:1px solid rgba(255,255,255,0.14);box-shadow:inset 0 1px 2px rgba(255,255,255,0.15),0 2px 8px rgba(0,0,0,0.3);margin-right:0.65em;padding:0.35em}',
       'body.iptv-design-adaptive_pro .iptv-channel__chn{display:none}',
       'body.iptv-design-adaptive_pro .iptv-channel__name{font-size:1.02em;font-weight:700;letter-spacing:0.01em}',
-      'body.iptv-design-adaptive_pro .iptv-channel__prog{font-size:0.82em;margin-top:0.22em;opacity:0.78;display:block !important}',
+      'body.iptv-design-adaptive_pro .iptv-channel__prog,.iptv-channel__prog{display:none !important}',
       'body.iptv-design-adaptive_pro .iptv-channel__progress{height:4px;background:rgba(255,255,255,0.1)}',
       'body.iptv-design-adaptive_pro .iptv-channel__progress>div{background:linear-gradient(90deg,#38bdf8,#818cf8,#c084fc);box-shadow:0 0 8px rgba(56,189,248,0.6)}',
       'body.iptv-design-adaptive_pro .iptv-channel.active{background:linear-gradient(145deg,rgba(56,189,248,0.22),rgba(129,140,248,0.1));border-color:rgba(125,211,252,0.5)}',

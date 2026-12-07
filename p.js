@@ -602,10 +602,13 @@
       }
     }
 
+    var apiAlt = 'https://' + 'rutube.' + 'ru/api/search/video/?query=' + q + '&page=1&per_page=10&format=json';
     var sources = [
       apiSearch,
-      'https://' + 'api.allorigins.' + 'win/get?url=' + encodeURIComponent(apiSearch),
-      'https://' + 'api.codetabs.' + 'com/v1/proxy?quest=' + encodeURIComponent(apiSearch)
+      'https://' + 'corsproxy.' + 'io/?' + encodeURIComponent(apiAlt),
+      'https://' + 'api.allorigins.' + 'win/get?url=' + encodeURIComponent(apiAlt),
+      'https://' + 'api.codetabs.' + 'com/v1/proxy?quest=' + encodeURIComponent(apiAlt),
+      'https://' + 'thingproxy.freeboard.' + 'io/fetch/' + apiAlt
     ];
     var done = false, left = sources.length;
     sources.forEach(function (srcUrl, idx) {
@@ -902,7 +905,7 @@
       var hc = document.querySelector('.head__time-now');
       if (hc && hc.textContent) clockEl.textContent = hc.textContent.trim();
       else { var d = new Date(); clockEl.textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
-    }, 3000);
+    }, 5000);
   }
 
   function addHeaderAndMenuButtons() {
@@ -1198,7 +1201,7 @@
                     else { var nextBtn = render.find(".category-full__next, .more, [data-action='next']").filter(":visible").first(); if (!nextBtn.length) nextBtn = render.find(".selector").not(".card").filter(":visible").last(); if (nextBtn.length) nextBtn.trigger("hover:enter"); }
                     setTimeout(function() { isLoadingMore = false; }, 1300);
                 }
-            }, 400);
+            }, 700);
         }
         function addMenu(item) { if (!$('.menu .menu__list [data-action="' + item.key + '"]').length) { var btn = $('<li class="menu__item selector" data-action="' + item.key + '"><div class="menu__ico">' + item.icon + '</div><div class="menu__text">' + tr(item.langKey) + '</div></li>'); btn.on("hover:enter", function() { Lampa.Activity.push(getPreparedActivity(item)); }); $(".menu .menu__list").eq(0).append(btn); } }
         function removeMenu(item) { $('.menu .menu__list [data-action="' + item.key + '"]').remove(); }
@@ -3255,7 +3258,7 @@
           upgraded = true;
           tryUrl = 'https://' + url.slice(7);
         }
-        _this4.network.timeout(20000);
+        _this4.network.timeout(7000);
         var load = function load(requestUrl, isRetry) {
           _this4.network[window.god_enabled ? 'native' : 'silent'](requestUrl, function (str) {
             if (typeof str != 'string' || str.substr(0, 7).toUpperCase() !== "#EXTM3U") {
@@ -3294,6 +3297,7 @@
           var sync_playlist = Sync.loadPlaylist(id);
           var sync_valid = sync_playlist && (sync_playlist.playlist ? !!sync_playlist.playlist.channels : !!(sync_playlist.channels || sync_playlist.menu));
           if (!playlist && sync_valid) return resolve(sync_playlist);
+          if (playlist && !sync_valid) Sync.savePlaylist(id, playlist);
           if (data.text) {
             var parsed = parseM3UString(data.text);
             if (parsed) {
@@ -3363,7 +3367,7 @@
         var tvg_id = data.tvg && data.tvg.id ? data.tvg.id : data.channel_id;
         var loadCUB = function loadCUB() {
           var id = Compat.field('iptv_guide_custom') ? tvg_id : data.channel_id;
-          _this6.network.timeout(5000);
+          _this6.network.timeout(2500);
           _this6.network.silent(_this6.api_url + 'program/' + data.channel_id + '/' + data.time + '?full=true', function (result) {
             var program = result && result.program ? result.program : [];
             DB.rewriteData('epg', id, program)["finally"](resolve.bind(resolve, program));
@@ -3830,7 +3834,7 @@
                 position: channel,
                 total: _this.icons.length
               });
-            }, 1000);
+            }, 150);
           }
         } catch (e) { console.error('IPTV: icons-load', e); }
       });
@@ -3946,7 +3950,7 @@
             if (brand) { var bEl = document.createElement("div"); bEl.addClass("iptv-channel__brand"); bEl.text(brand); logoBox.append(bEl); }
             var simb = document.createElement("div"); simb.addClass("iptv-channel__simb"); simb.text(abbr); logoBox.append(simb);
           };
-          img.decoding = "async";
+          img.decoding = "async"; img.loading = "lazy";
           var origErr = img.onerror;
           img.onerror = function () {
             if (element.logo && !_logoCache.bad[element.logo]) {
@@ -5516,7 +5520,7 @@
           if (!this.raw_channels && Array.isArray(data.playlist.channels)) {
             this.raw_channels = data.playlist.channels.slice();
             window.cub_iptv_raw_channels = this.raw_channels;
-            if (this.raw_channels.length) Guide.setChannels(this.raw_channels);
+            if (this.raw_channels.length) { var _rc = this.raw_channels; setTimeout(function () { try { Guide.setChannels(_rc); } catch (ge) {} }, 1500); }
           }
           if (this.raw_channels) {
             var work = this.raw_channels.slice();
@@ -5682,8 +5686,8 @@
             var t0 = (e.touches && e.touches.length) ? e.touches.item(0) : null;
             var clientX = t0 ? t0.clientX : e.clientX;
             var clientY = t0 ? t0.clientY : e.clientY;
-            if (!navZone && (clientX - rect.left) > 95) return;
-            triggerChannelStep((clientY - rect.top) < (rect.height / 2), e);
+            var fullRect = panelItem.getBoundingClientRect();
+            triggerChannelStep((clientY - fullRect.top) < (fullRect.height / 2), e);
           };
           document.addEventListener('touchstart', onRemoteInput, { capture: true, passive: false });
           document.addEventListener('click', onRemoteInput, true);

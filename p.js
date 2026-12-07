@@ -668,7 +668,9 @@
       var escHtml = function (str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
       trailers.forEach(function (v) {
         var row = $('<div class="selectbox-item selector" style="display:flex;align-items:center;gap:0.85em;padding:0.65em 0.85em;margin-bottom:0.45em;border-radius:0.8em"><div style="width:5.2em;height:3.1em;border-radius:0.5em;overflow:hidden;background:#1e293b;flex-shrink:0">' + (v.thumb ? '<img src="' + escHtml(v.thumb) + '" style="width:100%;height:100%;object-fit:cover">' : '') + '</div><div style="min-width:0;flex:1"><div style="font-weight:600;font-size:1.02em;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + escHtml(v.title) + '</div><div style="opacity:0.6;font-size:0.85em;margin-top:0.25em">' + escHtml(v.sub) + '</div></div></div>');
-        row.on('click hover:enter', function () {
+        row.on('hover:enter', function () {
+          if (row._opened) return;
+          row._opened = true;
           Lampa.Modal.close();
           if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl);
           if (v.url) {
@@ -717,7 +719,7 @@
       var onKeypad = function (ev) { if (ev && ev.code && (ev.code === 27 || ev.code === 8 || ev.code === 461 || ev.code === 10009)) closeOverlay(false); else showBar(); };
       var closeOverlay = function (fromPop) { if (closed) return; closed = true; if (hideTimer) clearTimeout(hideTimer); window.removeEventListener('blur', onIframeTap); window.removeEventListener('pointerdown', showBar, true); window.removeEventListener('mousemove', showBar, true); window.removeEventListener('keydown', onKeyBack, true); window.removeEventListener('popstate', onPopState); if (Lampa.Keypad && Lampa.Keypad.listener) { try { Lampa.Keypad.listener.remove('keydown', onKeypad); } catch (ke) {} } wrap.remove(); window._muiCloseRtOverlay = null; if (!fromPop && pushedState) { try { window.history.back(); } catch (be) {} } if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl); };
       window._muiCloseRtOverlay = function () { closeOverlay(false); };
-      wrap.find('.mui-rt-close').on('click hover:enter', function () { closeOverlay(false); });
+      wrap.find('.mui-rt-close').on('hover:enter', function () { closeOverlay(false); });
       tab.on('click touchstart', function (e) { if (e && e.stopPropagation) e.stopPropagation(); showBar(); });
       window.addEventListener('blur', onIframeTap); window.addEventListener('pointerdown', showBar, true); window.addEventListener('mousemove', showBar, true); window.addEventListener('keydown', onKeyBack, true); window.addEventListener('popstate', onPopState);
       if (Lampa.Keypad && Lampa.Keypad.listener) Lampa.Keypad.listener.follow('keydown', onKeypad);

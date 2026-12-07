@@ -1071,7 +1071,7 @@
       'body.mui-mode-pro .head{background:linear-gradient(180deg,rgba(7,9,14,0.92) 0%,rgba(7,9,14,0) 100%) !important}',
       'body.mui-mode-pro .head__action{background:rgba(255,255,255,0.08) !important;border:1px solid rgba(255,255,255,0.14) !important;border-radius:50% !important}',
       'body.mui-mode-pro .head__action.focus,body.mui-mode-pro .head__action.hover{background:var(--mui-accent) !important;color:#fff !important;box-shadow:0 0 20px var(--mui-accent-glow) !important}',
-      'body.mui-mode-pro .menu{background:rgba(11,14,22,0.72) !important;border-right:1px solid rgba(255,255,255,0.08) !important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}',
+      'body.mui-mode-pro .menu{background:rgb(11,14,22) !important;border-right:1px solid rgba(255,255,255,0.08) !important}',
       'body.mui-mode-pro .menu__item.active{background:rgba(255,255,255,0.1) !important;border-left:3px solid var(--mui-accent) !important}',
       'body.mui-mode-pro .menu__item.focus,body.mui-mode-pro .menu__item.hover{background:linear-gradient(135deg,#fff 0%,#e2e8f0 100%) !important;color:#07090e !important}',
       'body.mui-mode-pro .card__view{border:1px solid rgba(255,255,255,0.13) !important;box-shadow:0 10px 26px rgba(0,0,0,0.5) !important;transition:transform 0.25s ease,box-shadow 0.25s ease !important}',
@@ -1081,10 +1081,10 @@
       'body.mui-mode-pro .full-start__button.focus,body.mui-mode-pro .simple-button.focus{background:var(--mui-accent) !important;color:#fff !important;border-color:var(--mui-accent) !important;box-shadow:0 12px 28px var(--mui-accent-glow) !important}',
       'body.mui-mode-pro .torrent-item{background:rgba(255,255,255,0.06) !important;border:1px solid rgba(255,255,255,0.08) !important;margin-bottom:0.5em !important}',
       'body.mui-mode-pro .torrent-item.focus{background:linear-gradient(135deg,#fff 0%,#eef2ff 100%) !important;color:#07090e !important}',
-      'body.mui-mode-pro .modal__content,body.mui-mode-pro .selectbox__content,body.mui-mode-pro .settings__content,body.mui-mode-pro .player-panel{background:rgba(12,15,24,0.86) !important;border:1px solid rgba(255,255,255,0.12) !important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}',
+      'body.mui-mode-pro .modal__content,body.mui-mode-pro .selectbox__content,body.mui-mode-pro .settings__content,body.mui-mode-pro .player-panel{background:rgb(13,16,25) !important;border:1px solid rgba(255,255,255,0.12) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}',
       'body.mui-mode-pro .player-panel__line-progress{background:var(--mui-accent) !important}',
       'body.mui-mode-pro .settings-param.focus,body.mui-mode-pro .selectbox-item.focus{background:linear-gradient(135deg,#fff 0%,#e2e8f0 100%) !important;color:#07090e !important}',
-      'body.mui-tv.mui-mode-pro .menu,body.mui-tv.mui-mode-pro .full-start__button,body.mui-tv.mui-mode-pro .modal__content,body.mui-tv.mui-mode-pro .selectbox__content,body.mui-tv.mui-mode-pro .settings__content,body.mui-tv.mui-mode-pro .player-panel,body.mui-mobile.mui-mode-pro .modal__content,body.mui-mobile.mui-mode-pro .selectbox__content,body.mui-mobile.mui-mode-pro .settings__content,body.mui-mobile.mui-mode-pro .player-panel,body.mui-tablet.mui-mode-pro .settings__content,body.mui-tablet.mui-mode-pro .selectbox__content{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;background-color:rgba(12,15,24,0.96) !important}body.mui-mobile .settings__content .scroll,body.mui-mobile .selectbox__content .scroll,body.mui-mobile .modal__content .scroll{-webkit-overflow-scrolling:touch !important;transform:translateZ(0)}',
+      'body.mui-tv.mui-mode-pro .menu,body.mui-tv.mui-mode-pro .full-start__button,body.mui-tv.mui-mode-pro .modal__content,body.mui-tv.mui-mode-pro .selectbox__content,body.mui-tv.mui-mode-pro .settings__content,body.mui-tv.mui-mode-pro .player-panel,body.mui-mobile.mui-mode-pro .modal__content,body.mui-mobile.mui-mode-pro .selectbox__content,body.mui-mobile.mui-mode-pro .settings__content,body.mui-mobile.mui-mode-pro .player-panel,body.mui-tablet.mui-mode-pro .settings__content,body.mui-tablet.mui-mode-pro .selectbox__content{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;background-color:rgba(12,15,24,0.96) !important}body.mui-mobile .settings__content .scroll,body.mui-mobile .selectbox__content .scroll,body.mui-mobile .modal__content .scroll{-webkit-overflow-scrolling:touch !important;transform:translateZ(0)}@media (hover:none),(pointer:coarse){body.mui-mode-pro .settings,body.mui-mode-pro .settings__content,body.mui-mode-pro .selectbox,body.mui-mode-pro .selectbox__content,body.mui-mode-pro .modal,body.mui-mode-pro .modal__content{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;background:rgb(13,16,25) !important}body.mui-mode-pro .settings-param,body.mui-mode-pro .selectbox-item{transition:none !important;box-shadow:none !important}}',
       'body.mui-tv.mui-mode-pro *{transition:none !important}',
       'body.mui-mobile .head__body{padding:0.35em 0.7em !important}','body.mui-mobile .head__actions{gap:0.3em !important}','body.mui-mobile .navigation-bar__body,body.mui-tablet .navigation-bar__body{background:rgba(12,15,24,0.92) !important;border:1px solid rgba(255,255,255,0.12) !important;box-shadow:0 8px 28px rgba(0,0,0,0.55) !important}','body.mui-mode-pro.mui-mobile .navigation-bar__body,body.mui-mode-pro.mui-tablet .navigation-bar__body{-webkit-backdrop-filter:blur(16px) !important;backdrop-filter:blur(16px) !important}','body.mui-mobile .navigation-bar__item.active,body.mui-mobile .navigation-bar__item.focus{color:var(--mui-accent) !important}','body.mui-mobile.mui-portrait .full-start,body.mui-mobile.mui-portrait .full-start-new{padding:0 0.7em !important;margin-top:0 !important}','body.mui-mobile.mui-portrait .full-start__poster img,body.mui-mobile.mui-portrait .full-start-new__poster img{max-height:36vh !important;object-fit:cover !important}','body.mui-mobile.mui-portrait .full-start__buttons,body.mui-mobile.mui-portrait .full-start-new__buttons{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:0.45em !important;width:100% !important}','body.mui-mobile.mui-portrait .full-start__button,body.mui-mobile.mui-portrait .full-start-new__button{width:100% !important;min-width:0 !important;padding:0.65em 0.5em !important;justify-content:center !important;margin:0 !important;overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap !important;box-sizing:border-box !important}','body.mui-mobile.mui-landscape .head{padding:0.4em 1em !important}','body.mui-mobile.mui-landscape .full-start{padding-top:0.5em !important}','body.mui-mobile.mui-landscape .full-start__poster{width:11em !important}','body.mui-mobile.mui-landscape .full-start__title{font-size:1.7em !important}','body.mui-mobile.mui-landscape .full-start__buttons{display:flex !important;flex-wrap:wrap !important;gap:0.5em !important}','body.mui-mobile.mui-landscape .wrap__left,body.mui-mobile.mui-landscape .activity__body{padding-left:env(safe-area-inset-left,0px) !important;padding-right:env(safe-area-inset-right,0px) !important}','body.mui-tablet .full-start__poster{width:14em !important}',
       'body.mui-tablet .full-start__buttons{gap:0.65em !important}'
@@ -3493,7 +3493,7 @@
         result.menu.push(entry);
       }
     }
-    var hdrTvg = (list.header && list.header.attrs && (list.header.attrs['url-tvg'] || list.header.attrs['x-tvg-url'])) || (channels[0] && channels[0].tvg && channels[0].tvg.url) || ''; if (hdrTvg) result.epg_url = hdrTvg; return { name: '', playlist: result, secuses: true };
+    var hdrTvg = (list.header && list.header.attrs && (list.header.attrs['url-tvg'] || list.header.attrs['x-tvg-url'] || list.header.attrs['tvg-url'] || list.header.attrs['epg-url'])) || (channels[0] && channels[0].tvg && channels[0].tvg.url) || ''; if (hdrTvg) result.epg_url = hdrTvg; return { name: '', playlist: result, secuses: true };
   }
 
   var Parser$1 = {};
@@ -3550,7 +3550,7 @@
     return playlist;
   };
   function parseHeader(line) {
-    var supportedAttrs = ['x-tvg-url', 'url-tvg'];
+    var supportedAttrs = ['x-tvg-url', 'url-tvg', 'tvg-url', 'epg-url'];
     var attrs = {};
 
     for (var _i = 0, _supportedAttrs = supportedAttrs; _i < _supportedAttrs.length; _i++) {
@@ -6111,7 +6111,7 @@
           if (!this.raw_channels && Array.isArray(data.playlist.channels)) {
             this.raw_channels = data.playlist.channels.slice();
             window.cub_iptv_raw_channels = this.raw_channels;
-            if (this.raw_channels.length) { var _rc = this.raw_channels; setTimeout(function () { try { Guide.setChannels(_rc); var _epgU = data.playlist.epg_url || ''; if (_epgU && !Compat.field('iptv_guide_url') && !window.iptv_guide_update_process) Guide.update(null, _epgU); } catch (ge) {} }, 1500); }
+            if (this.raw_channels.length) { var _rc = this.raw_channels; setTimeout(function () { try { Guide.setChannels(_rc); var _epgU = data.playlist.epg_url || ''; if (_epgU && !Compat.field('iptv_guide_url') && !window.iptv_guide_update_process) { Guide.update(null, _epgU); } else if (!_epgU && !Compat.field('iptv_guide_url') && !window.iptv_guide_update_process && data.url) { Api.m3uClient(data.url).then(function(p2){ var u2 = p2 && p2.playlist && p2.playlist.epg_url; if (u2 && !window.iptv_guide_update_process) { data.playlist.epg_url = u2; Guide.update(null, u2); } })["catch"](function(){}); } } catch (ge) {} }, 1500); }
           }
           if (this.raw_channels) {
             var work = this.raw_channels.slice();
@@ -7388,7 +7388,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       'body.iptv-design-adaptive_pro .iptv-content__channels{width:48%}',
       'body.iptv-design-adaptive_pro .iptv-content__details{width:30%;padding-left:1.6em}',
       'body.iptv-design-adaptive_pro .iptv-channels{display:flex;flex-wrap:wrap;padding:0.65em}',
-      'body.iptv-design-adaptive_pro .iptv-channel{width:calc(50% - 0.6em);margin:0.3em !important;height:5.9em;border-radius:1.05em;background:linear-gradient(145deg,rgba(255,255,255,0.14) 0%,rgba(255,255,255,0.04) 100%);border:1px solid rgba(255,255,255,0.12);border-top-color:rgba(255,255,255,0.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 6px 20px rgba(0,0,0,0.28);transition:transform 0.22s cubic-bezier(0.2,0.8,0.2,1),box-shadow 0.22s ease,background 0.22s ease,border-color 0.22s ease}',
+      'body.iptv-design-adaptive_pro .iptv-channel{width:calc(50% - 0.6em);margin:0.3em !important;height:5.9em;border-radius:1.05em;background:linear-gradient(145deg,rgba(255,255,255,0.14) 0%,rgba(255,255,255,0.04) 100%);border:1px solid rgba(255,255,255,0.12);border-top-color:rgba(255,255,255,0.28);background-color:rgba(18,22,34,0.92);box-shadow:0 4px 12px rgba(0,0,0,0.25);transition:transform 0.22s cubic-bezier(0.2,0.8,0.2,1),box-shadow 0.22s ease,background 0.22s ease,border-color 0.22s ease}',
       'body.iptv-design-adaptive_pro .iptv-channel__logo-box{width:3.1em;height:3.1em;border-radius:0.75em;background:rgba(12,14,20,0.55);border:1px solid rgba(255,255,255,0.14);box-shadow:inset 0 1px 2px rgba(255,255,255,0.15),0 2px 8px rgba(0,0,0,0.3);margin-right:0.65em;padding:0.35em}',
       'body.iptv-design-adaptive_pro .iptv-channel__chn{display:none}',
       'body.iptv-design-adaptive_pro .iptv-channel__name{font-size:1.02em;font-weight:700;letter-spacing:0.01em}',

@@ -3492,7 +3492,7 @@
         result.menu.push(entry);
       }
     }
-    return { name: '', playlist: result, secuses: true };
+    var hdrTvg = (list.header && list.header.attrs && (list.header.attrs['url-tvg'] || list.header.attrs['x-tvg-url'])) || (channels[0] && channels[0].tvg && channels[0].tvg.url) || ''; if (hdrTvg) result.epg_url = hdrTvg; return { name: '', playlist: result, secuses: true };
   }
 
   var Parser$1 = {};
@@ -6110,7 +6110,7 @@
           if (!this.raw_channels && Array.isArray(data.playlist.channels)) {
             this.raw_channels = data.playlist.channels.slice();
             window.cub_iptv_raw_channels = this.raw_channels;
-            if (this.raw_channels.length) { var _rc = this.raw_channels; setTimeout(function () { try { Guide.setChannels(_rc); } catch (ge) {} }, 1500); }
+            if (this.raw_channels.length) { var _rc = this.raw_channels; setTimeout(function () { try { Guide.setChannels(_rc); var _epgU = data.playlist.epg_url || ''; if (_epgU && !Compat.field('iptv_guide_url') && !window.iptv_guide_update_process) Guide.update(null, _epgU); } catch (ge) {} }, 1500); }
           }
           if (this.raw_channels) {
             var work = this.raw_channels.slice();
@@ -7110,11 +7110,8 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       key: "init",
       value: function init() {
         var _this = this;
-        if (!Compat.field('iptv_guide_url')) {
-          Compat.set('iptv_guide_custom', true);
-          Compat.set('iptv_guide_url', 'https://iptvx.one/epg/epg.xml.gz');
-        }
-        if (Compat.field('iptv_guide_update_after_start') || !(Compat.object('iptv_guide_updated_status').time)) this.update();
+        if (Compat.field('iptv_guide_url').indexOf('iptvx.one')>=0) { Compat.set('iptv_guide_url', ''); Compat.set('iptv_guide_custom', false); }
+        if (Compat.field('iptv_guide_update_after_start')) this.update();
         if (this.update_timer) clearInterval(this.update_timer);
         this.update_timer = setInterval(function () {
           var lastupdate = Compat.object('iptv_guide_updated_status').time || 0;
@@ -7123,9 +7120,9 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       }
     }, {
       key: "update",
-      value: function update(status_elem) {
-        var url = Compat.field('iptv_guide_url');
-        if (Compat.field('iptv_guide_custom') && url) {
+      value: function update(status_elem, directUrl) {
+        var url = directUrl || Compat.field('iptv_guide_url');
+        if ((directUrl || Compat.field('iptv_guide_custom')) && url) {
           if (!window.iptv_guide_update_process) {
             Parser.listener = Lampa.Subscribe();
             window.iptv_guide_update_process = Parser.listener;
@@ -8000,7 +7997,6 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       return arr.slice(0, limit || 3);
     } catch (e) { return []; }
   }
-
   function isSlowOrSaveData() {
     try {
       var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;

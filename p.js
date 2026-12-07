@@ -53,7 +53,7 @@
           document.body.classList.remove('iptv-design-adaptive_pro', 'iptv-design-adaptive_lite', 'iptv-design-apple', 'iptv-design-prisma', 'iptv-design-tiles', 'iptv-design-grid3', 'iptv-design-grid4', 'iptv-design-minimal', 'iptv-design-large');
           document.body.classList.add('iptv-design-' + iptvDesign);
         }
-        window._iptvWarmCache = null;
+        window._iptvWarmCache = null; window._iptvLogosBgRunning = false;
         var msg = isMax ? 'Включён производительный режим (Премиум + Макс. кэш)' : (isMed ? 'Включён средний режим (Быстрый UI + Премиум IPTV)' : 'Включён обычный режим (для слабых ТВ)');
         if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(msg);
       }
@@ -128,7 +128,7 @@
       param: { type: 'button' },
       field: { name: 'Сбросить статистику и кэш LampaMax' },
       onChange: function () {
-        window._iptvWarmCache = null;
+        window._iptvWarmCache = null; window._iptvLogosBgRunning = false;
         try { localStorage.removeItem('lampamax_visit_stats'); for (var i = sessionStorage.length - 1; i >= 0; i--) { var k = sessionStorage.key(i); if (k && (k.indexOf('podbor_c_') === 0 || k.indexOf('iptv_') === 0)) sessionStorage.removeItem(k); } } catch (e) {}
         if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Статистика и кэш LampaMax очищены');
       }
@@ -1369,7 +1369,16 @@
             r.forEach(function(item) { Lampa.SettingsApi.addParam({ component: "porborki", param: { name: item.storage, type: "select", values: { "0": tr("podbor_place_hide"), "1": tr("podbor_place_menu"), "2": tr("podbor_place_main"), "3": tr("podbor_place_both") }, default: item.default }, field: { name: tr(item.langKey) }, onChange: function(val) { Lampa.Storage.set(item.storage, val); syncMenu(item); if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(tr('podbor_reload_noty')); } }); });
             Lampa.SettingsApi.addParam({ component: "porborki", param: { type: "button" }, field: { name: tr("podbor_clear_cache") }, onChange: function() { clearAllCache(); if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(tr("podbor_cache_cleared")); } });
         }
-        window._podborWarmup = function (onFinish) { var enabled = r.filter(function (it) { return String(Lampa.Storage.get(it.storage, it.default)) !== "0"; }), idx = 0; function step() { if (idx >= enabled.length) { if (typeof onFinish === "function") onFinish(); return; } if (document.hidden || (document.body && document.body.classList.contains("player--open"))) { setTimeout(step, 3000); return; } var act = getPreparedActivity(enabled[idx++]); var pmW = String(Lampa.Storage.get('suite_perf_mode', 'lite')); fetchFilteredBatchFast(act.url, 1, MAIN_ROW_TARGET, pmW === 'max' ? 3 : 2, pmW === 'lite' ? 1 : 2, function (b) { cursorByUrl[act.url] = b.nextPage; setTimeout(step, 350); }); } step(); };
+        window._podborWarmup = function (onFinish) { var enabled = r.filter(function (it) { return String(Lampa.Storage.get(it.storage, it.default)) !== "0"; }), idx = 0; function step() { if (idx >= enabled.length) { if (typeof onFinish === "function") onFinish(); return; } if (document.hidden || (document.body && document.body.classList.contains("player--open"))) { setTimeout(step, 3000); return; } var act = getPreparedActivity(enabled[idx++]); var pmW = String(Lampa.Storage.get('suite_perf_mode', 'lite')); fetchFilteredBatchFast(act.url, 1, MAIN_ROW_TARGET, pmW === 'max' ? 3 : 2, pmW === 'lite' ? 1 : 2, function (b) {
+          cursorByUrl[act.url] = b.nextPage;
+          if (b && Array.isArray(b.results) && Lampa.Api && typeof Lampa.Api.img === 'function') {
+            window._podborPosterUrls = window._podborPosterUrls || [];
+            for (var pi = 0; pi < b.results.length; pi++) {
+              if (b.results[pi] && b.results[pi].poster_path) window._podborPosterUrls.push(Lampa.Api.img(b.results[pi].poster_path, 'w342'));
+            }
+          }
+          setTimeout(step, pmW === 'max' ? 150 : (pmW === 'medium' ? 350 : 650));
+        }); } step(); };
         window.appready ? init() : Lampa.Listener.follow("app", function(e) { "ready" === e.type && init(); });
     }
 }();
@@ -3725,7 +3734,7 @@
                 onBack: _this2.displaySettings.bind(_this2)
               });
             } else {
-              _logoCache = { ok: {}, bad: {}, count: 0 }; try { sessionStorage.removeItem('iptv_bad_logos'); } catch (e) {} window._iptvWarmCache = null; DB.deleteData('playlist', _this2.playlist.id)["finally"](function () {
+              _logoCache = { ok: {}, bad: {}, count: 0 }; try { sessionStorage.removeItem('iptv_bad_logos'); } catch (e) {} window._iptvWarmCache = null; window._iptvLogosBgRunning = false; DB.deleteData('playlist', _this2.playlist.id)["finally"](function () {
                 Compat.noty(Lampa.Lang.translate('iptv_cache_clear'));
               });
               Lampa.Controller.toggle('content');
@@ -3986,6 +3995,11 @@
     _createClass(Icons, [{
       key: "clearImgs",
       value: function clearImgs() {
+        if (this.icon_items) {
+          for (var j = 0; j < this.icon_items.length; j++) {
+            if (this.icon_items[j] && this.icon_items[j].item) this.icon_items[j].item._rendered = false;
+          }
+        }
         if (!this._imgs) return;
         for (var i = 0; i < this._imgs.length; i++) {
           try {
@@ -4103,6 +4117,7 @@
             origErr();
           };
           img.onload = function () {
+            if (img.naturalWidth === 0) { origErr(); return; }
             if (element.logo && !_logoCache.ok[element.logo]) {
               if (_logoCache.count > 1000) { _logoCache = { ok: {}, bad: {}, count: 0 }; try { sessionStorage.removeItem('iptv_bad_logos'); } catch (e) {} }
               _logoCache.ok[element.logo] = 1; _logoCache.count++;
@@ -4118,7 +4133,7 @@
               }
             })["catch"](function () {}); }, 140);
           }
-          if (element.logo && !_logoCache.bad[element.logo]) { if (_logoCache.ok[element.logo]) { item.addClass("loaded"); logoBox.append(img); } img.src = element.logo; } else img.onerror();
+          if (element.logo && !_logoCache.bad[element.logo]) { img.src = element.logo; } else img.onerror();
         });
         item.on('hover:focus', function () {
           _this2.active(item);
@@ -4269,6 +4284,57 @@
       setTimeout(function () {
         Compat.layerVisible(_this2.html);
       }, 30);
+      if (this.position === 0 && window.cub_iptv_raw_channels && !window._iptvLogosBgRunning) {
+        if (this._bgLogoTimer) clearTimeout(this._bgLogoTimer);
+        this._bgLogoTimer = setTimeout(function () {
+          var pMode = 'lite';
+          try { pMode = Lampa.Storage.get('suite_perf_mode', 'lite'); } catch (e) {}
+          var limit = pMode === 'max' ? 3000 : (pMode === 'medium' ? 500 : 150);
+          var concurrency = pMode === 'max' ? 5 : (pMode === 'medium' ? 3 : 2);
+          var stepDelay = pMode === 'max' ? 25 : (pMode === 'medium' ? 70 : 140);
+          var allCh = window.cub_iptv_raw_channels || [];
+          var urls = [], seen = {};
+          for (var i = 0; i < allCh.length && urls.length < limit; i++) {
+            var u = allCh[i] && allCh[i].logo;
+            if (u && !seen[u] && !_logoCache.ok[u] && !_logoCache.bad[u]) {
+              seen[u] = 1;
+              urls.push(u);
+            }
+          }
+          if (!urls.length) return;
+          window._iptvLogosBgRunning = true;
+          var idx = 0, active = 0;
+          var pump = function () {
+            if (document.hidden || (document.body && document.body.classList.contains('player--open'))) {
+              setTimeout(pump, 2500);
+              return;
+            }
+            while (active < concurrency && idx < urls.length) {
+              (function (src) {
+                active++;
+                var im = new Image();
+                im.decoding = 'async';
+                im.onload = function () {
+                  active--;
+                  if (_logoCache.count > 1500) { _logoCache.ok = {}; _logoCache.count = Object.keys(_logoCache.bad).length; }
+                  _logoCache.ok[src] = 1; _logoCache.count++;
+                  if (idx < urls.length) setTimeout(pump, stepDelay);
+                  else if (active === 0) window._iptvLogosBgRunning = false;
+                };
+                im.onerror = function () {
+                  active--;
+                  _logoCache.bad[src] = 1; _logoCache.count++;
+                  if (idx < urls.length) setTimeout(pump, stepDelay);
+                  else if (active === 0) window._iptvLogosBgRunning = false;
+                };
+                im.src = src;
+              })(urls[idx++]);
+            }
+            if (idx >= urls.length && active === 0) window._iptvLogosBgRunning = false;
+          };
+          pump();
+        }, 1600);
+      }
     },
     toggle: function toggle() {
       var _this3 = this;
@@ -4541,8 +4607,7 @@
                 };
 
                 icon_img.onerror = function () {
-                  icon_wrap.addClass('loaded-error');
-                  icon_img.src = './img/img_broken.svg';
+                  icon_wrap.style.display = 'none';
                 };
 
                 icon_img.waiting = true;
@@ -5583,13 +5648,13 @@
       this.inner_listener.follow('play-archive', function (d) { var exp = _this.html && _this.html.querySelector('.iptv-content__details.is-expanded'); if (exp) exp.classList.remove('is-expanded'); _this.playArchive(d); });
       this.active = this.menu;
       window.cub_iptv_no_autoplay = false;
-      window.cub_iptv_reload = function () { window._iptvWarmCache = null; window._iptvForceReload = true;
+      window.cub_iptv_reload = function () { window._iptvWarmCache = null; window._iptvLogosBgRunning = false; window._iptvForceReload = true;
         if (_this.playlist_data) {
           window.cub_iptv_no_autoplay = true;
           _this.load(_this.playlist_data);
         }
       };
-      window.cub_iptv_rebuild = function () { window._iptvWarmCache = null;
+      window.cub_iptv_rebuild = function () { window._iptvWarmCache = null; window._iptvLogosBgRunning = false;
         if (_this.raw_channels) {
           window.cub_iptv_no_autoplay = true;
           _this.build(_this.last_data);
@@ -5998,6 +6063,7 @@
       if (_loadGuard) clearTimeout(_loadGuard);
       _loadGuard = setTimeout(function () { if (self.activity) self.activity.loader(false); }, 22000);
     };
+
     this.display = function (render) {
       if (_loadGuard) { clearTimeout(_loadGuard); _loadGuard = null; }
       html.empty().append(render);
@@ -7203,20 +7269,24 @@
       value: function image() {
         var _this = this;
         this.icon.onload = function () {
+          if (_this.icon && _this.icon.naturalWidth === 0) { _this.icon.onerror(); return; }
           _this.card.classList.add('loaded');
-          if (_this.data.logo.indexOf('epg.it999') == -1) {
+          if (_this.data.logo && _this.data.logo.indexOf('epg.it999') == -1) {
             _this.card.addClass('small--icon');
           }
         };
         this.icon.onerror = function () {
+          if (_this.icon) _this.icon.style.display = 'none';
+          var bEl = _this.card.querySelector('.iptv-channel__body');
+          if (!bEl || bEl.querySelector('.iptv-channel__simb')) return;
           var simb = document.createElement('div');
           simb.addClass('iptv-channel__simb');
           simb.text(_this.data.name.length <= 3 ? _this.data.name.toUpperCase() : _this.data.name.replace(/[^a-zа-я0-9]/gi, '').toUpperCase()[0] || 'TV');
           var text = document.createElement('div');
           text.addClass('iptv-channel__name');
           text.text(Utils.clear(_this.data.name));
-          _this.card.querySelector('.iptv-channel__body').append(simb);
-          _this.card.querySelector('.iptv-channel__body').append(text);
+          bEl.append(simb);
+          bEl.append(text);
         };
       }
     }, {
@@ -7412,7 +7482,20 @@
             var gm = {}; for (var gi = 0; gi < work.length; gi++) { var gc = work[gi], gg = gc.group || ''; if (!gm[gg]) gm[gg] = []; gm[gg].push(gc); }
             d.playlist._groupMap = gm; d.playlist.channels = work; d.playlist.menu = AutoGroups.sortMenu(Filters.menu(work));
             if (target.id) window._iptvWarmCache = { id: target.id, data: d, raw: raw };
-            setTimeout(function () { try { Guide.setChannels(raw); } catch (ge) {} }, 1000);
+            setTimeout(function () {
+              try { Guide.setChannels(raw); } catch (ge) {}
+              var pmE = 'lite'; try { pmE = Lampa.Storage.get('suite_perf_mode', 'lite'); } catch (e) {}
+              var epgLim = pmE === 'max' ? 80 : (pmE === 'medium' ? 35 : 12);
+              var epgChs = work.filter(function (c) { return c && (c.id || (c.tvg && c.tvg.id)); }).slice(0, epgLim);
+              var ei = 0;
+              var nextEpg = function () {
+                if (ei >= epgChs.length) return;
+                if (document.hidden || (document.body && document.body.classList.contains('player--open'))) { setTimeout(nextEpg, 3000); return; }
+                var ec = epgChs[ei++];
+                Api.program({ name: ec.name, channel_id: ec.id, time: EPG.time(ec), tvg: ec.tvg }).then(function () { setTimeout(nextEpg, pmE === 'max' ? 40 : 120); })["catch"](function () { setTimeout(nextEpg, 120); });
+              };
+              nextEpg();
+            }, 1000);
           }
           if (typeof onFinish === 'function') onFinish();
         })["catch"](function () { if (typeof onFinish === 'function') onFinish(); });
@@ -7521,11 +7604,35 @@
       if (mode === 'max') base = base.concat(['movie/popular?page=1', 'tv/popular?page=1']);
       base.forEach(function (u) { if (urls.indexOf(u) === -1) urls.push(u); });
       var i = 0;
+      var warmupPosters = function () {
+        var pmP = 'lite'; try { pmP = Lampa.Storage.get('suite_perf_mode', 'lite'); } catch (e) {}
+        var pMax = pmP === 'max' ? 120 : (pmP === 'medium' ? 45 : 18);
+        var pList = (window._podborPosterUrls || []).slice(0, pMax);
+        var pi = 0;
+        var nextPoster = function () {
+          if (pi >= pList.length) return;
+          if (document.hidden || (document.body && document.body.classList.contains('player--open'))) { setTimeout(nextPoster, 3000); return; }
+          var im = new Image(); im.decoding = 'async';
+          im.onload = im.onerror = function () { setTimeout(nextPoster, pmP === 'max' ? 30 : (pmP === 'medium' ? 80 : 160)); };
+          im.src = pList[pi++];
+        };
+        nextPoster();
+      };
       var nextCat = function () {
-        if (i >= urls.length) return;
+        if (i >= urls.length) { warmupPosters(); return; }
         if (document.hidden || (document.body && document.body.classList.contains('player--open'))) { setTimeout(nextCat, 3000); return; }
         var u = urls[i++];
-        try { Lampa.Api.sources.tmdb.get(u, {}, function () { setTimeout(nextCat, 500); }, function () { setTimeout(nextCat, 500); }); } catch (e) { setTimeout(nextCat, 500); }
+        try {
+          Lampa.Api.sources.tmdb.get(u, {}, function (res) {
+            if (res && Array.isArray(res.results) && Lampa.Api && typeof Lampa.Api.img === 'function') {
+              window._podborPosterUrls = window._podborPosterUrls || [];
+              for (var k = 0; k < res.results.length; k++) {
+                if (res.results[k] && res.results[k].poster_path) window._podborPosterUrls.push(Lampa.Api.img(res.results[k].poster_path, 'w342'));
+              }
+            }
+            setTimeout(nextCat, 400);
+          }, function () { setTimeout(nextCat, 400); });
+        } catch (e) { setTimeout(nextCat, 400); }
       };
       nextCat();
     };

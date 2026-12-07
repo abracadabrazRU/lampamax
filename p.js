@@ -1518,7 +1518,7 @@
     var rndBtn = $('<li class="menu__item selector" data-action="podbor_random"><div class="menu__ico"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.5" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.5" fill="currentColor"/></svg></div><div class="menu__text">' + (isLangRu() ? 'Случайный выбор' : 'Random pick') + '</div></li>');
     rndBtn.on('hover:enter', function () {
       if (Lampa.Noty) Lampa.Noty.show('Подбираем интересный фильм...');
-      var pool = r.slice(0, 6), pickCat = pool[Math.floor(Math.random() * pool.length)], act = getPreparedActivity(pickCat);
+      var activePool = r.filter(function(it){ return String(Lampa.Storage.get(it.storage, it.default)) !== "0"; }); var pool = activePool.length ? activePool : r.slice(0, 6), pickCat = pool[Math.floor(Math.random() * pool.length)], act = getPreparedActivity(pickCat);
       fetchFilteredBatchFast(act.url, 1 + Math.floor(Math.random() * 3), 12, 2, 1, function (b) {
         var list = (b && b.results) ? b.results : [];
         if (!list.length) { if (Lampa.Noty) Lampa.Noty.show('Не удалось подобрать, попробуйте ещё раз'); return; }
@@ -3067,6 +3067,7 @@
         if (!g) continue;
         var targetG = (g === 'Ретро') ? AutoGroups.retroOf(c) : (AutoGroups.subMap[g] ? AutoGroups.subOf(g, c) : g);
         c._moved_group = targetG;
+        c._auto_group = targetG;
         c.group = targetG;
         var _mm = Dedup.mergedOf(c);
         if (_mm) {
@@ -4443,6 +4444,7 @@
                 Favorites.toggle(element)["finally"](function () {
                   _this2.icon(item, element);
                   _this2.listener.send('update-favorites');
+                  if (document.querySelector('.favorites--menu-item.active') && !Favorites.find(element)) { item.remove(); var ix=_this2.icons.indexOf(element); if(ix>=0)_this2.icons.splice(ix,1); var cx=_this2.icons_clone?_this2.icons_clone.indexOf(element):-1; if(cx>=0)_this2.icons_clone.splice(cx,1); Lampa.Controller.collectionSet($(_this2.html)); Lampa.Controller.collectionFocus(false,$(_this2.html)); }
                 });
               } else if (a.type == 'locked') {
                 if (Compat.ver() >= 204) {
@@ -5155,7 +5157,7 @@
       this._current_channels = [];
       this._search_item = null;
       var headEl = this.html.find('.iptv-menu__head');if (headEl && !headEl.querySelector('.iptv-menu__hd-desk')) {  var hdDesk = document.createElement('div');  hdDesk.addClass('iptv-menu__hd-desk selector' + (Compat.field('iptv_only_hd', false) ? ' active' : ''));  hdDesk.text('HD');  hdDesk.on('hover:enter', function () {    var cur = !!Compat.field('iptv_only_hd', false);    Compat.set('iptv_only_hd', !cur);    Compat.noty(Lampa.Lang.translate(!cur ? 'iptv_hd_only_on' : 'iptv_hd_only_off'));    Filters.reload();  });  headEl.append(hdDesk);}this.html.find('.iptv-menu__search').on('hover:enter', function () {
-        if (_this0._search_item) Search.find(_this0._current_channels, _this0._search_item.update);
+        if (_this0._search_item) { _this0.subView = ''; _this0.retroView = false; _this0.adultView = false; Search.find(_this0._current_channels, _this0._search_item.update); }
       });
     }
 
@@ -5423,10 +5425,12 @@
             }
           }
           li.on('hover:enter', function () {
-            if (menu.sub_back) { setTimeout(function () { _this.subFocusTarget = _this.subView; _this.subView = ''; _this.suppress_pilot = false; _this.build(data); _this.toggle(); }, 10); return; } if (menu.retro_back) { setTimeout(function () { _this.retroView = false; _this.retroFocusPending = true; _this.suppress_pilot = false; _this.build(data); _this.toggle(); }, 10); return; } if (menu.adult_back) {
+            if (menu.sub_back) { setTimeout(function () { Pilot.notebook("category", ""); _this.subFocusTarget = _this.subView; _this.subView = ''; _this.suppress_pilot = false; _this.build(data); _this.toggle(); }, 10); return; } if (menu.retro_back) { setTimeout(function () { Pilot.notebook("category", ""); _this.retroView = false; _this.retroFocusPending = true; _this.suppress_pilot = false; _this.build(data); _this.toggle(); }, 10); return; } if (menu.adult_back) {
               setTimeout(function () {
+                Pilot.notebook("category", "");
                 _this.adultView = false;
                 _this.folderFocusPending = true;
+                _this.listener.send('icons-load', { menu: { name: '' }, icons: data.playlist.channels });
                 _this.suppress_pilot = false;
                 _this.build(data);
                 _this.toggle();
@@ -5443,7 +5447,8 @@
                   _this.toggle();
                 }, 10);
               };
-              if (Compat.ver() >= 204 && (Locked.find(Locked.format('group', menu.name)) || AutoGroups.isAdultGroup(menu.name))) {
+              var isGrpLocked = Locked.find(Locked.format('group', menu.name)) || (menu.name && menu.name.indexOf(' · ') > 0 && Locked.find(Locked.format('group', menu.name.split(' · ')[0]))) || AutoGroups.isAdultGroup(menu.name);
+              if (Compat.ver() >= 204 && isGrpLocked) {
                 return Compat.parental(openAdult, _this.toggle.bind(_this));
               }
               return openAdult();
@@ -5785,7 +5790,7 @@
         this.html.append(info);
         this.html.append(favorite);
         this.html.append(locked);
-        this.html.append(movebtn);var mList = Dedup.mergedOf(this.original);if (mList && mList.length > 1) {  var qbtn = this.button(Lampa.Template.get('cub_iptv_icon_all', {}, true), Lampa.Lang.translate('iptv_quality_select') + ' (' + Dedup.qualityLabel(this.original) + ')', function () {    var pname = Lampa.Controller.enabled().name;    var qitems = mList.map(function (ch) {      var cur = ch.url === _this.original.url;      var lbl = Dedup.qualityLabel(ch);      return { title: cur ? lbl + ' — ' + Lampa.Lang.translate('iptv_quality_current') : lbl, url: ch.url, ch: ch };    });    Lampa.Select.show({      title: Lampa.Lang.translate('iptv_quality_select'),      items: qitems,      onSelect: function (sel) {        Lampa.Controller.toggle(pname);        QualityPref.set(_this.original._dedup_base, sel.url);        Compat.noty(Lampa.Lang.translate('iptv_quality_changed'));        if (window.cub_iptv_rebuild) window.cub_iptv_rebuild();      },      onBack: function () { Lampa.Controller.toggle(pname); }    });  });  this.html.append(qbtn);}
+        this.html.append(movebtn);var mList = Dedup.mergedOf(this.original);if (mList && mList.length > 1) {  var qbtn = this.button(Lampa.Template.get('cub_iptv_icon_all', {}, true), Lampa.Lang.translate('iptv_quality_select') + ' (' + Dedup.qualityLabel(this.original) + ')', function () {    var pname = Lampa.Controller.enabled().name;    var qitems = mList.map(function (ch) {      var cur = ch.url === _this.original.url;      var lbl = Dedup.qualityLabel(ch);      return { title: cur ? lbl + ' — ' + Lampa.Lang.translate('iptv_quality_current') : lbl, url: ch.url, ch: ch };    });    Lampa.Select.show({      title: Lampa.Lang.translate('iptv_quality_select'),      items: qitems,      onSelect: function (sel) {        Lampa.Controller.toggle(pname);        QualityPref.set(_this.original._dedup_base, sel.url);        _this.original.url = sel.url;        Compat.noty(Lampa.Lang.translate('iptv_quality_changed'));        if (window.cub_iptv_rebuild) window.cub_iptv_rebuild();        if (Lampa.Player && typeof Lampa.Player.play === 'function') Lampa.Player.play({ title: Utils.clearChannelName(_this.original.name), url: Url.prepareUrl(sel.url), http: sel.ch.http || _this.original.http, tv: true });      },      onBack: function () { Lampa.Controller.toggle(pname); }    });  });  this.html.append(qbtn);}
       }
     }, {
       key: "button",

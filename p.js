@@ -664,47 +664,36 @@
     }
 
     function searchTmdbAndPipedFallback() {
-      var cbName = '_rtJsonp_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-      var sc = document.createElement('script');
-      var finished = false;
-      var cleanup = function () {
-        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-        if (sc && sc.parentNode) sc.parentNode.removeChild(sc);
-      };
-      var fallbackFinal = function () {
-        if (finished) return;
-        finished = true;
-        cleanup();
-        if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Трейлеры на RuTube / VK не найдены — попробуйте «Трейлеры YouTube»');
-      };
-      var timer = setTimeout(fallbackFinal, 4500);
-      window[cbName] = function (res) {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timer);
-        cleanup();
-        try {
-          var raw = res && res.contents ? (typeof res.contents === 'string' ? JSON.parse(res.contents) : res.contents) : res;
-          var list = (raw && raw.results) ? raw.results : [];
-          var trailers = list.filter(function (v) { return v && v.id && !v.is_adult; }).slice(0, 8);
-          if (trailers.length) {
-            openSelectModal(trailers.map(function (v) {
-              var dur = v.duration ? Math.floor(v.duration / 60) + ':' + ('0' + (v.duration % 60)).slice(-2) : '';
-              return {
-                title: v.title || 'Трейлер',
-                sub: (v.author && v.author.name ? v.author.name : 'RuTube') + (dur ? ' · ' + dur : ''),
-                vid: v.id,
-                thumb: v.thumbnail_url || ''
-              };
-            }));
-            return;
+      var mType = (movie && (movie.first_air_date || movie.number_of_seasons)) ? 'tv' : 'movie';
+      if (movie && movie.id && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb) {
+        Lampa.Api.sources.tmdb.get(mType + '/' + movie.id + '/videos?language=ru-RU', {}, function (vRes) {
+          var res = (vRes && Array.isArray(vRes.results)) ? vRes.results : [];
+          if (!res.length) {
+            Lampa.Api.sources.tmdb.get(mType + '/' + movie.id + '/videos', {}, function (vRes2) {
+              var res2 = (vRes2 && Array.isArray(vRes2.results)) ? vRes2.results : [];
+              showNativeList(res2);
+            }, function () { showNativeList([]); });
+          } else {
+            showNativeList(res);
           }
-        } catch (e) {}
-        if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Трейлеры на RuTube не найдены');
-      };
-      sc.onerror = fallbackFinal;
-      sc.src = 'https://api.allorigins.' + 'win/get?url=' + encodeURIComponent(apiAlt) + '&callback=' + cbName;
-      document.head.appendChild(sc);
+        }, function () { showNativeList([]); });
+      } else {
+        showNativeList([]);
+      }
+      function showNativeList(list) {
+        if (!list.length) {
+          if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Трейлеры для этого фильма не найдены');
+          return;
+        }
+        openSelectModal(list.slice(0, 8).map(function (v) {
+          return {
+            title: v.name || (title + ' — Трейлер'),
+            sub: 'Русский дубляж · ' + (v.type || 'Трейлер'),
+            embed: v.site === 'Vimeo' ? ('https://player.vimeo.' + 'com/video/' + v.key + '?autoplay=1') : ('https://www.youtube.' + 'com/embed/' + v.key + '?autoplay=1&rel=0'),
+            thumb: v.key ? ('https://i.ytimg.' + 'com/vi/' + v.key + '/hqdefault.jpg') : ''
+          };
+        }));
+      }
     }
     var apiAlt = 'https://' + 'rutube.' + 'ru/api/search/video/?query=' + q + '&page=1&per_page=10&format=json';
     var sources = [
@@ -4109,7 +4098,9 @@
           var progressWrap = document.createElement("div"); progressWrap.addClass("iptv-channel__progress");
           var progressFill = document.createElement("div"); progressWrap.append(progressFill);
           info.append(titleRow); info.append(progEl);
-          img.onerror = function () {
+          var renderFallbackBadge = function () {
+            if (logoBox._fbDone) return;
+            logoBox._fbDone = true;
             img.style.display = "none";
             var rawClean = Utils.clearChannelName(element.name).replace(/\b(4k|uhd|hdr|fhd|hd|sd|orig|50|old|ua|us|uk|tr|de|pl|es|it|pt|rs|gr|kz|pk|cn|jp|fr|nl|se|hu|cz|ro|bg|az|am|by)\b/gi, "").replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
             var brand = "", topic = rawClean;
@@ -4123,23 +4114,34 @@
             if (brand) { var bEl = document.createElement("div"); bEl.addClass("iptv-channel__brand"); bEl.text(brand); logoBox.append(bEl); }
             var simb = document.createElement("div"); simb.addClass("iptv-channel__simb"); simb.text(abbr); logoBox.append(simb);
           };
+          renderFallbackBadge();
           img.decoding = "async"; img.loading = "lazy";
-          var origErr = img.onerror;
-          img.onerror = function () {
+          var logoTimeout = null;
+          var origErr = function () {
+            if (logoTimeout) { clearTimeout(logoTimeout); logoTimeout = null; }
             if (element.logo && !_logoCache.bad[element.logo]) {
               if (_logoCache.count > 1000) { _logoCache = { ok: {}, bad: {}, count: 0 }; try { sessionStorage.removeItem('iptv_bad_logos'); } catch (e) {} }
               _logoCache.bad[element.logo] = 1; _logoCache.count++; try { sessionStorage.setItem('iptv_bad_logos', JSON.stringify(_logoCache.bad)); } catch (e) {}
             }
-            origErr();
+            renderFallbackBadge();
           };
+          img.onerror = origErr;
           img.onload = function () {
-            if (img.naturalWidth === 0) { origErr(); return; }
+            if (logoTimeout) { clearTimeout(logoTimeout); logoTimeout = null; }
+            if (img.naturalWidth <= 4 || img.naturalHeight <= 4) { origErr(); return; }
             if (element.logo && !_logoCache.ok[element.logo]) {
               if (_logoCache.count > 1000) { _logoCache = { ok: {}, bad: {}, count: 0 }; try { sessionStorage.removeItem('iptv_bad_logos'); } catch (e) {} }
               _logoCache.ok[element.logo] = 1; _logoCache.count++;
             }
+            logoBox.innerHTML = "";
+            logoBox.style.background = "";
+            logoBox.removeClass("is-fallback");
+            img.style.display = "block";
             item.addClass("loaded"); logoBox.append(img);
           };
+          if (element.logo && !_logoCache.bad[element.logo]) {
+            logoTimeout = setTimeout(function () { if (!item.classList.contains("loaded")) origErr(); }, 3500);
+          }
           var frag = document.createDocumentFragment(); frag.appendChild(logoBox); frag.appendChild(info); body.appendChild(frag); item.append(progressWrap);
           if ((mode === "apple" || mode === "large" || mode === "adaptive_pro") && (element.id || (element.tvg && element.tvg.id))) {
             setTimeout(function () { if (!item.parentNode) return; Api.program({ name: element.name, channel_id: element.id, time: EPG.time(element), tvg: element.tvg }).then(function (p) { if (!item.parentNode) return;

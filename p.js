@@ -4,7 +4,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '88';
+  var LAMPAMAX_VER = '89';
   window._lmxCopy=function(t,m){var b=function(){var a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;top:0;left:0;opacity:0.01;z-index:999999";document.body.appendChild(a);a.focus();a.select();try{a.setSelectionRange(0,999999)}catch(e){}var ok=document.execCommand("copy");document.body.removeChild(a);if(ok&&Lampa.Noty)Lampa.Noty.show(m||"Скопировано");else if(Lampa.Input)Lampa.Input.edit({title:"Скопируйте код:",value:t,free:true,nosave:true},function(){})};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){if(Lampa.Noty)Lampa.Noty.show(m||"Скопировано")}).catch(b);else b()};window._lmxUtils = {
     prepareUrl: function (u) { return (window._lmxUrlPrepare ? window._lmxUrlPrepare(u) : u); },
     isTV: function () {
@@ -2051,18 +2051,36 @@
       var isObj = chOrName && typeof chOrName === 'object';
       if (isObj && chOrName._is_foreign_cached !== undefined) return chOrName._is_foreign_cached;
       var name = isObj ? chOrName.name : chOrName;
-      var codes = '|UA|US|UK|USA|GB|IT|PL|ES|GR|TR|PK|KZ|NL|DE|PT|IL|CZ|BY|AU|FR|HU|SE|CN|BG|AR|MX|JP|RO|RS|MD|GE|AM|AZ|UZ|LT|LV|EE|IN|IR|SA|AE|EG|';
-      var t = String(name || '').replace(/\s*\([^)]*\)\s*$/, ' ').trim();
-      var guard = 0;
-      while (guard++ < 8) {
-        var m = t.match(/\s+\b(?:4k|uhd|fhd|hdtv|hd|orig|sd|1080p|1080i|720p)\b\s*$/i);
-        if (m) { t = t.slice(0, m.index).trim(); continue; }
-        var m2 = t.match(/\s+\d+\s*$/);
-        if (m2) { t = t.slice(0, m2.index).trim(); continue; }
-        break;
+      var codes = '|UA|US|UK|USA|GB|IT|PL|ES|GR|TR|PK|KZ|NL|DE|PT|IL|CZ|BY|AU|FR|HU|SE|CN|BG|AR|MX|JP|RO|RS|MD|GE|AM|AZ|UZ|LT|LV|EE|IN|IR|SA|AE|EG|CA|BR|KR|CH|AT|BE|NO|DK|FI|IE|NZ|TH|VN|ID|MY|PH|SG|TW|HK|CO|CL|PE|VE|ZA|NG|KE|QA|KW|OM|BH|JO|LB|MA|TN|DZ|AL|MK|HR|SI|SK|BA|ME|KG|TJ|TM|';
+      var raw = String(name || '').trim();
+      var res = false;
+      var pfx = raw.match(/^(?:\[([a-zA-Z]{2,3})\]|\(([a-zA-Z]{2,3})\)|([a-zA-Z]{2,3})(?:\s*[:|\-\/]\s*|\s+(?=[A-Z0-9])))/);
+      if (pfx) {
+        var pc = (pfx[1] || pfx[2] || pfx[3] || '').toUpperCase();
+        if (pc && pc !== 'RU' && pc !== 'TV' && pc !== 'HD' && pc !== 'SD' && pc !== '4K' && codes.indexOf('|' + pc + '|') >= 0) res = true;
       }
-      var m3 = t.match(/(^|\s)([a-zA-Z]{2,3})$/);
-      var res = m3 ? codes.indexOf('|' + m3[2].toUpperCase() + '|') >= 0 : false;
+      if (!res) {
+        var br = raw.match(/[\(\[]\s*([a-zA-Z]{2,3})\s*[\)\]]/g);
+        if (br) {
+          for (var bi = 0; bi < br.length; bi++) {
+            var bc = br[bi].replace(/[^a-zA-Z]/g, '').toUpperCase();
+            if (bc && bc !== 'RU' && codes.indexOf('|' + bc + '|') >= 0) { res = true; break; }
+          }
+        }
+      }
+      if (!res) {
+        var t = raw.replace(/\s*[\(\[][^\)\]]*[\)\]]\s*$/g, ' ').trim();
+        var guard = 0;
+        while (guard++ < 8) {
+          var m = t.match(/\s+\b(?:4k|uhd|fhd|hdtv|hd|orig|sd|1080p|1080i|720p|hevc|50|60)\b\s*$/i);
+          if (m) { t = t.slice(0, m.index).trim(); continue; }
+          var m2 = t.match(/\s+[+-]?\d+\s*$/);
+          if (m2) { t = t.slice(0, m2.index).trim(); continue; }
+          break;
+        }
+        var m3 = t.match(/(?:^|[\s:|\-\/])([a-zA-Z]{2,3})$/);
+        if (m3 && codes.indexOf('|' + m3[1].toUpperCase() + '|') >= 0) res = true;
+      }
       if (isObj) chOrName._is_foreign_cached = res;
       return res;
     },
@@ -2081,7 +2099,7 @@
       return result;
     },
     sortTokens: function sortTokens(str) {
-      var ae = String(str || '').toLowerCase().replace(/\u0451/g, '\u0435');
+      var ae = String(str || '').toLowerCase().replace(/\u0451/g, '\u0435').replace(/^\s*(?:\d{1,4}[.):|\-]\s*|[#"'«»„“.*•\-]+\s*)+/, '').trim() || String(str || '').toLowerCase();
       var ac = /^[\u0400-\u04FF]/.test(ae) ? 0 : 1;
       var tokens = [ac];
       var i = 0, len = ae.length;
@@ -2719,6 +2737,7 @@
       k += (4 - Dedup.qrank(ch._dedup_quality)) * 1000;
       if (Lampa.Storage.get('suite_autopilot', true) !== false) { if (ch._dedup_variant === '50' || /hevc|h265|50fps|60fps/i.test(ch.name || '')) k += 350; if (ch.url && !/\.m3u8(\?|$)/i.test(ch.url)) k += 180; }
       if (ch._dedup_orig) k += 100;
+      if (/\b(?:резерв|backup|test|тест|promo|промо)\b/i.test(ch.name || '')) k += 2500;
       var sh = ch._dedup_shift || 0;
       k += Math.abs(sh - tShift);
       return k;
@@ -7332,7 +7351,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
         if (window.cub_iptv_rebuild) window.cub_iptv_rebuild();
       }
     });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_channel_sort', type: 'select', values: { "default": '#{iptv_param_sort_default}', name: '#{iptv_param_sort_alphabet}', hd: '#{iptv_param_sort_hd}', hd_alpha: '#{iptv_param_sort_hd_alpha}' }, "default": 'name' }, field: { name: Lampa.Lang.translate('iptv_param_channel_sort') }, onChange: function () { Filters.reload(); } });
+    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_channel_sort', type: 'select', values: { "default": '#{iptv_param_sort_default}', name: '#{iptv_param_sort_alphabet}', hd: '#{iptv_param_sort_hd}', hd_alpha: '#{iptv_param_sort_hd_alpha}' }, "default": 'name' }, field: { name: Lampa.Lang.translate('iptv_param_channel_sort') }, onChange: function () { if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_only_hd', type: 'trigger', "default": false }, field: { name: Lampa.Lang.translate('iptv_param_only_hd') }, onChange: function () { Filters.reload(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_only_rec', type: 'trigger', "default": false }, field: { name: 'Только каналы с архивом (REC)' }, onChange: function () { Filters.reload(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_view_in_main', type: 'trigger', "default": true }, field: { name: Lampa.Lang.translate('iptv_param_view_in_main') } });

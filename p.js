@@ -5447,8 +5447,7 @@
                   _this.toggle();
                 }, 10);
               };
-              var isGrpLocked = Locked.find(Locked.format('group', menu.name)) || (menu.name && menu.name.indexOf(' · ') > 0 && Locked.find(Locked.format('group', menu.name.split(' · ')[0]))) || AutoGroups.isAdultGroup(menu.name);
-              if (Compat.ver() >= 204 && isGrpLocked) {
+              if (Compat.ver() >= 204 && (Locked.find(Locked.format('group', menu.name)) || AutoGroups.isAdultGroup(menu.name))) {
                 return Compat.parental(openAdult, _this.toggle.bind(_this));
               }
               return openAdult();

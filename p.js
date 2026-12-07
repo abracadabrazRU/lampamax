@@ -600,10 +600,12 @@ if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.pro
       }
     }
 
+    var useProxy = !window.Android && typeof window.cordova === 'undefined';
+    var reqUrl = useProxy ? ('https://' + 'api.codetabs.' + 'com/v1/proxy?quest=' + encodeURIComponent(apiSearch)) : apiSearch;
     var net = new Lampa.Reguest();
-    net.timeout(4500);
+    net.timeout(5500);
     var reqFn = typeof net.native === 'function' ? net.native.bind(net) : net.silent.bind(net);
-    reqFn(apiSearch, function (data) {
+    reqFn(reqUrl, function (data) {
       if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { data = null; } }
       var list = (data && data.results) ? data.results : [];
       var trailers = list.filter(function (v) { return v && v.id && !v.is_adult; }).slice(0, 8);
@@ -998,6 +1000,7 @@ if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.pro
     }
     try { window.addEventListener('resize', applyTheme); window.addEventListener('orientationchange', function () { setTimeout(applyTheme, 200); }); } catch (e) {}
   }
+
   if (window.appready) start();
   else if (Lampa.Listener && typeof Lampa.Listener.follow === 'function') Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') start(); });
   else start();
@@ -5621,21 +5624,17 @@ if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.pro
             if (e.stopImmediatePropagation) e.stopImmediatePropagation();
             if (e.stopPropagation) e.stopPropagation();
             if (e.preventDefault) e.preventDefault();
-            if (Lampa.PlayerIPTV) {
-              if (isUp && typeof Lampa.PlayerIPTV.prev === 'function') { Lampa.PlayerIPTV.prev(); return; }
-              if (!isUp && typeof Lampa.PlayerIPTV.next === 'function') { Lampa.PlayerIPTV.next(); return; }
-            }
-            var inst = window._iptvActiveChannels;
-            var list = (inst && inst.icons && inst.icons.icons_clone) ? inst.icons.icons_clone : [];
-            if (list.length) {
-              var curIdx = Pilot.notebook('channel');
-              if (curIdx < 0) curIdx = list.indexOf(inst._current_playing_orig);
-              if (curIdx < 0) curIdx = 0;
-              var nextIdx = (curIdx + (isUp ? -1 : 1) + list.length) % list.length;
-              Pilot.notebook('channel', nextIdx);
-              var nextOrig = list[nextIdx];
-              inst._current_playing_orig = nextOrig;
-              Lampa.Player.play({ title: Utils.clearChannelName(nextOrig.name), url: Url.prepareUrl(nextOrig.url), tv: true });
+            var act = Lampa.Controller && Lampa.Controller.enabled ? Lampa.Controller.enabled() : null;
+            var ctrl = act && (act.controller || act);
+            if (ctrl && typeof ctrl[isUp ? 'up' : 'down'] === 'function') {
+              ctrl[isUp ? 'up' : 'down']();
+              setTimeout(function () {
+                if (typeof ctrl.enter === 'function') ctrl.enter();
+                else if (Lampa.Keypad && Lampa.Keypad.listener) Lampa.Keypad.listener.send('keydown', { code: 13 });
+              }, 70);
+            } else if (Lampa.Keypad && Lampa.Keypad.listener) {
+              Lampa.Keypad.listener.send('keydown', { code: isUp ? 38 : 40, event: e });
+              setTimeout(function () { Lampa.Keypad.listener.send('keydown', { code: 13 }); }, 70);
             }
           };
           var onRemoteInput = function (e) {

@@ -54,7 +54,6 @@
           document.body.classList.add('iptv-design-' + iptvDesign);
         }
         window._iptvWarmCache = null;
-        if (window.cub_iptv_rebuild) window.cub_iptv_rebuild();
         var msg = isMax ? 'Включён производительный режим (Премиум + Макс. кэш)' : (isMed ? 'Включён средний режим (Быстрый UI + Премиум IPTV)' : 'Включён обычный режим (для слабых ТВ)');
         if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(msg);
       }
@@ -105,7 +104,10 @@
             return;
           }
           Lampa.Settings.create(s.comp, {
-            onBack: function () { Lampa.Settings.create('lampa_suite_hub'); }
+            onBack: function () {
+              if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('lampa_suite_hub');
+              else if (Lampa.Controller && typeof Lampa.Controller.back === 'function') Lampa.Controller.back();
+            }
           });
         }
       });
@@ -661,28 +663,47 @@
     }
 
     function searchTmdbAndPipedFallback() {
-      var mType = (movie && (movie.first_air_date || movie.number_of_seasons)) ? 'tv' : 'movie';
-      if (movie && movie.id && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb) {
-        Lampa.Api.sources.tmdb.get(mType + '/' + movie.id + '/videos', {}, function (vRes) {
-          var res = (vRes && Array.isArray(vRes.results)) ? vRes.results : [];
-          if (res.length) {
-            openSelectModal(res.slice(0, 8).map(function (v) {
+      var cbName = '_rtJsonp_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+      var sc = document.createElement('script');
+      var finished = false;
+      var cleanup = function () {
+        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+        if (sc && sc.parentNode) sc.parentNode.removeChild(sc);
+      };
+      var fallbackFinal = function () {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Трейлеры на RuTube / VK не найдены — попробуйте «Трейлеры YouTube»');
+      };
+      var timer = setTimeout(fallbackFinal, 4500);
+      window[cbName] = function (res) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        cleanup();
+        try {
+          var raw = res && res.contents ? (typeof res.contents === 'string' ? JSON.parse(res.contents) : res.contents) : res;
+          var list = (raw && raw.results) ? raw.results : [];
+          var trailers = list.filter(function (v) { return v && v.id && !v.is_adult; }).slice(0, 8);
+          if (trailers.length) {
+            openSelectModal(trailers.map(function (v) {
+              var dur = v.duration ? Math.floor(v.duration / 60) + ':' + ('0' + (v.duration % 60)).slice(-2) : '';
               return {
-                title: v.name || (title + ' — Трейлер'),
-                sub: (v.site || 'Видео') + (v.type ? ' · ' + v.type : ''),
-                embed: v.site === 'Vimeo' ? ('https://player.vimeo.' + 'com/video/' + v.key + '?autoplay=1') : ('https://www.youtube.' + 'com/embed/' + v.key + '?autoplay=1&rel=0'),
-                thumb: v.key ? ('https://i.ytimg.' + 'com/vi/' + v.key + '/hqdefault.jpg') : ''
+                title: v.title || 'Трейлер',
+                sub: (v.author && v.author.name ? v.author.name : 'RuTube') + (dur ? ' · ' + dur : ''),
+                vid: v.id,
+                thumb: v.thumbnail_url || ''
               };
             }));
-          } else if (Lampa.Noty && Lampa.Noty.show) {
-            Lampa.Noty.show('Трейлеры не найдены');
+            return;
           }
-        }, function () {
-          if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Трейлеры не найдены');
-        });
-      } else if (Lampa.Noty && Lampa.Noty.show) {
-        Lampa.Noty.show('Трейлеры не найдены');
-      }
+        } catch (e) {}
+        if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Трейлеры на RuTube не найдены');
+      };
+      sc.onerror = fallbackFinal;
+      sc.src = 'https://api.allorigins.' + 'win/get?url=' + encodeURIComponent(apiAlt) + '&callback=' + cbName;
+      document.head.appendChild(sc);
     }
     var apiAlt = 'https://' + 'rutube.' + 'ru/api/search/video/?query=' + q + '&page=1&per_page=10&format=json';
     var sources = [
@@ -999,11 +1020,38 @@
     }
     if (document.body && !document.getElementById('mui-back-btn')) {
       var back = $('<div id="mui-back-btn" title="Назад"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></div>');
+      var closeHangingSettings = function () {
+        if (document.body.classList.contains('selectbox--open') && Lampa.Select && typeof Lampa.Select.close === 'function') { Lampa.Select.close(); return; }
+        if (document.body.classList.contains('modal--open') && Lampa.Modal && typeof Lampa.Modal.close === 'function') { Lampa.Modal.close(); return; }
+        if (document.body.classList.contains('settings--open')) {
+          if (Lampa.Settings && typeof Lampa.Settings.close === 'function') Lampa.Settings.close();
+          else if (Lampa.Controller && typeof Lampa.Controller.back === 'function') Lampa.Controller.back();
+          setTimeout(function () {
+            if (document.body.classList.contains('settings--open')) {
+              document.body.classList.remove('settings--open');
+              var stEl = document.querySelector('.settings');
+              if (stEl) stEl.remove();
+              if (Lampa.Controller) Lampa.Controller.toggle('content');
+            }
+          }, 120);
+        }
+      };
       back.on('click hover:enter', function () {
         if (window._muiCloseRtOverlay) { window._muiCloseRtOverlay(); return; }
         if (document.querySelector('.player') && Lampa.Player && typeof Lampa.Player.close === 'function') Lampa.Player.close();
-        else if (document.body.classList.contains('settings--open') || document.body.classList.contains('selectbox--open') || document.body.classList.contains('modal--open')) { if (Lampa.Controller && typeof Lampa.Controller.back === 'function') Lampa.Controller.back(); else (Lampa.Activity.backward ? Lampa.Activity.backward() : Lampa.Activity.back()); } else (Lampa.Activity.backward ? Lampa.Activity.backward() : Lampa.Activity.back());
+        else if (document.body.classList.contains('settings--open') || document.body.classList.contains('selectbox--open') || document.body.classList.contains('modal--open')) closeHangingSettings();
+        else (Lampa.Activity.backward ? Lampa.Activity.backward() : Lampa.Activity.back());
       });
+      if (!window._muiSettingsBackdropFix) {
+        window._muiSettingsBackdropFix = true;
+        document.addEventListener('click', function (ev) {
+          if (!document.body || !document.body.classList.contains('settings--open')) return;
+          var t = ev.target;
+          if (t && (t.classList.contains('settings') || (!t.closest('.settings__content') && !t.closest('.selectbox__content') && !t.closest('.modal__content') && !t.closest('#mui-back-btn')))) {
+            closeHangingSettings();
+          }
+        }, true);
+      }
       $(document.body).append(back);
     }
     var list = document.querySelector('.menu .menu__list');
@@ -1305,7 +1353,7 @@
                 r.forEach(function(item, index) {
                     Lampa.ContentRows.add({ name: item.key, title: tr(item.langKey), index: index + 1, screen: ["main"], call: function() {
                         var val = String(Lampa.Storage.get(item.storage, item.default)); if ("2" != val && "3" != val) return; var act = getPreparedActivity(item);
-                        return function(call) { fetchFilteredBatchFast(act.url, 1, MAIN_ROW_TARGET, 3, 2, function(batch) { cursorByUrl[act.url] = batch.nextPage; act._podbor_next_page = batch.nextPage; call({ results: batch.results, title: tr(item.langKey), url: act.url, source: act.source, component: act.component, card_type: act.card_type, page: 1, total_pages: Math.max(batch.total_pages, 5), params: act }); }); };
+                        return function(call) { var pMode = String(Lampa.Storage.get('suite_perf_mode', 'lite')); var pW = pMode === 'max' ? 3 : 2; var pR = pMode === 'lite' ? 1 : 2; fetchFilteredBatchFast(act.url, 1, MAIN_ROW_TARGET, pW, pR, function(batch) { cursorByUrl[act.url] = batch.nextPage; act._podbor_next_page = batch.nextPage; call({ results: batch.results, title: tr(item.langKey), url: act.url, source: act.source, component: act.component, card_type: act.card_type, page: 1, total_pages: Math.max(batch.total_pages, 5), params: act }); }); };
                     } });
                 });
             }
@@ -1321,7 +1369,7 @@
             r.forEach(function(item) { Lampa.SettingsApi.addParam({ component: "porborki", param: { name: item.storage, type: "select", values: { "0": tr("podbor_place_hide"), "1": tr("podbor_place_menu"), "2": tr("podbor_place_main"), "3": tr("podbor_place_both") }, default: item.default }, field: { name: tr(item.langKey) }, onChange: function(val) { Lampa.Storage.set(item.storage, val); syncMenu(item); if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(tr('podbor_reload_noty')); } }); });
             Lampa.SettingsApi.addParam({ component: "porborki", param: { type: "button" }, field: { name: tr("podbor_clear_cache") }, onChange: function() { clearAllCache(); if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(tr("podbor_cache_cleared")); } });
         }
-        window._podborWarmup = function (onFinish) { var enabled = r.filter(function (it) { return String(Lampa.Storage.get(it.storage, it.default)) !== "0"; }), idx = 0; function step() { if (idx >= enabled.length) { if (typeof onFinish === "function") onFinish(); return; } if (document.hidden || (document.body && document.body.classList.contains("player--open"))) { setTimeout(step, 3000); return; } var act = getPreparedActivity(enabled[idx++]); fetchFilteredBatchFast(act.url, 1, MAIN_ROW_TARGET, 3, 2, function (b) { cursorByUrl[act.url] = b.nextPage; setTimeout(step, 350); }); } step(); };
+        window._podborWarmup = function (onFinish) { var enabled = r.filter(function (it) { return String(Lampa.Storage.get(it.storage, it.default)) !== "0"; }), idx = 0; function step() { if (idx >= enabled.length) { if (typeof onFinish === "function") onFinish(); return; } if (document.hidden || (document.body && document.body.classList.contains("player--open"))) { setTimeout(step, 3000); return; } var act = getPreparedActivity(enabled[idx++]); var pmW = String(Lampa.Storage.get('suite_perf_mode', 'lite')); fetchFilteredBatchFast(act.url, 1, MAIN_ROW_TARGET, pmW === 'max' ? 3 : 2, pmW === 'lite' ? 1 : 2, function (b) { cursorByUrl[act.url] = b.nextPage; setTimeout(step, 350); }); } step(); };
         window.appready ? init() : Lampa.Listener.follow("app", function(e) { "ready" === e.type && init(); });
     }
 }();
@@ -5950,7 +5998,6 @@
       if (_loadGuard) clearTimeout(_loadGuard);
       _loadGuard = setTimeout(function () { if (self.activity) self.activity.loader(false); }, 22000);
     };
-
     this.display = function (render) {
       if (_loadGuard) { clearTimeout(_loadGuard); _loadGuard = null; }
       html.empty().append(render);
@@ -7352,7 +7399,8 @@
 
     window._iptvBgWarmup = function (onFinish) {
       if (window._iptvWarmCache && window._iptvWarmCache.data) { if (typeof onFinish === 'function') onFinish(); return; }
-      Promise.all([Api.list(), DB.getDataAnyCase('playlist', 'active')]).then(function (res) {
+      if (window._iptvWarmPromise) { window._iptvWarmPromise.then(function () { if (typeof onFinish === 'function') onFinish(); }); return; }
+      window._iptvWarmPromise = Promise.all([Api.list(), DB.getDataAnyCase('playlist', 'active')]).then(function (res) {
         var plList = res[0], active = res[1] || Pilot.notebook('playlist');
         if (!plList || !Array.isArray(plList.list) || !plList.list.length) { if (typeof onFinish === 'function') onFinish(); return; }
         var target = (active && plList.list.find(function (l) { return l.id == active; })) || plList.list[plList.list.length - 1];
@@ -7368,7 +7416,8 @@
           }
           if (typeof onFinish === 'function') onFinish();
         })["catch"](function () { if (typeof onFinish === 'function') onFinish(); });
-      })["catch"](function () { if (typeof onFinish === 'function') onFinish(); });
+      })["catch"](function () {})["finally"](function () { window._iptvWarmPromise = null; });
+      window._iptvWarmPromise.then(function () { if (typeof onFinish === 'function') onFinish(); });
     };
     if (window.appready) add();else {
       Lampa.Listener.follow('app', function (e) {
@@ -7484,7 +7533,7 @@
     var runIptv = function (cb) { if (typeof window._iptvBgWarmup === 'function') window._iptvBgWarmup(cb); else if (typeof cb === 'function') cb(); };
     setTimeout(function () {
       runIptv(function () { setTimeout(function () { runMain(function () { setTimeout(preloadTopAndCore, 700); }); }, 500); });
-    }, 2000);
+    }, (function(){ var pm='lite'; try{pm=Lampa.Storage.get('suite_perf_mode','lite');}catch(e){} return pm==='max'?2000:(pm==='medium'?3500:5500); })());
   }
 
   if (window.appready) startSmartPreloader();

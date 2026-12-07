@@ -23,18 +23,39 @@
     Lampa.SettingsApi.addParam({
       component: 'lampa_suite_hub',
       param: {
+        name: 'suite_start_screen',
+        type: 'select',
+        values: {
+          main: '🏠 Главная (по умолчанию)',
+          iptv: '📺 IPTV (сразу телевидение)',
+          movie: '🎬 Фильмы',
+          tv: '📺 Сериалы',
+          cartoons: '🧸 Мультфильмы',
+          auto_fav: '⭐ Любимый раздел (авто)'
+        },
+        'default': 'main'
+      },
+      field: {
+        name: '🏠 Главный экран при запуске',
+        description: 'Открывается первым и получает максимальный приоритет загрузки'
+      }
+    });
+
+    Lampa.SettingsApi.addParam({
+      component: 'lampa_suite_hub',
+      param: {
         name: 'suite_perf_mode',
         type: 'select',
         values: {
-          lite: 'Обычный (для слабых ТВ — по умолчанию)',
-          medium: 'Средний (для современных ТВ и телефонов)',
-          max: 'Производительный (максимальный — стекло и полный кэш)'
+          lite: '🪶 Обычный (для слабых ТВ — по умолчанию)',
+          medium: '⚖️ Средний (для современных ТВ и телефонов)',
+          max: '🚀 Производительный (максимальный — стекло и полный кэш)'
         },
         'default': 'lite'
       },
       field: {
-        name: 'Режим производительности',
-        description: 'Одним кликом настраивает стиль интерфейса, дизайн IPTV и кэш'
+        name: '⚙️ Режим производительности',
+        description: 'Настраивает графику, IPTV и глубину фонового кэша от главного экрана'
       },
       onChange: function (val) {
         var isMax = val === 'max';
@@ -54,7 +75,7 @@
           document.body.classList.add('iptv-design-' + iptvDesign);
         }
         window._iptvWarmCache = null; window._iptvLogosBgRunning = false;
-        var msg = isMax ? 'Включён производительный режим (Премиум + Макс. кэш)' : (isMed ? 'Включён средний режим (Быстрый UI + Премиум IPTV)' : 'Включён обычный режим (для слабых ТВ)');
+        var msg = isMax ? 'Производительный режим (Премиум + Макс. кэш)' : (isMed ? 'Средний режим (Быстрый UI + Премиум IPTV)' : 'Обычный режим (для слабых ТВ)');
         if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(msg);
       }
     });
@@ -113,16 +134,6 @@
       });
     });
 
-    Lampa.SettingsApi.addParam({
-      component: 'lampa_suite_hub',
-      param: { name: 'suite_start_screen', type: 'select', values: { main: 'Главная (по умолчанию)', iptv: 'IPTV (сразу каналы)', movie: 'Фильмы', tv: 'Сериалы', cartoons: 'Мультфильмы', auto_fav: 'Любимый раздел (авто)' }, 'default': 'main' },
-      field: { name: 'Стартовый экран при запуске', description: 'Открывается первым при старте Lampa' }
-    });
-    Lampa.SettingsApi.addParam({
-      component: 'lampa_suite_hub',
-      param: { name: 'suite_cache_mode', type: 'select', values: { smart: 'Умный (топ-3 раздела + готовый IPTV)', max: 'Максимальный (прогревать всё подряд)', off: 'Выключен (для очень старых ТВ)' }, 'default': 'smart' },
-      field: { name: 'Умный фоновый кэш', description: 'Запоминает частые разделы, экономит мобильный трафик' }
-    });
     Lampa.SettingsApi.addParam({
       component: 'lampa_suite_hub',
       param: { type: 'button' },
@@ -590,6 +601,7 @@
     var host = 'rutube.' + 'ru';
     var webSearch = 'https://' + host + '/search/?query=' + q;
     var apiSearch = 'https://' + host + '/api/search/video/?query=' + q + '&format=json';
+    var apiAlt = 'https://' + host + '/api/search/video/?query=' + q + '&page=1&per_page=10&format=json';
 
     if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Поиск русского трейлера...');
 
@@ -598,12 +610,14 @@
       var box = $('<div style="padding:0.4em 0"></div>');
       trailers.forEach(function (v) {
         var row = $('<div class="selectbox-item selector" style="display:flex;align-items:center;gap:0.85em;padding:0.65em 0.85em;margin-bottom:0.45em;border-radius:0.8em"><div style="width:5.2em;height:3.1em;border-radius:0.5em;overflow:hidden;background:#1e293b;flex-shrink:0">' + (v.thumb ? '<img src="' + v.thumb + '" style="width:100%;height:100%;object-fit:cover">' : '') + '</div><div style="min-width:0;flex:1"><div style="font-weight:600;font-size:1.02em;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + v.title + '</div><div style="opacity:0.6;font-size:0.85em;margin-top:0.25em">' + v.sub + '</div></div></div>');
-        row.on('hover:enter', function () {
+        row.on('click hover:enter', function () {
           Lampa.Modal.close();
           if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl);
           if (v.url) {
             Lampa.Player.play({ title: v.title, url: v.url });
             Lampa.Player.playlist([{ title: v.title, url: v.url }]);
+          } else if (v.extUrl) {
+            window.open(v.extUrl, '_blank');
           } else if (v.embed) {
             openEmbedFrame(v.embed, v.title);
           } else if (v.vid) {
@@ -664,38 +678,56 @@
     }
 
     function searchTmdbAndPipedFallback() {
-      var mType = (movie && (movie.first_air_date || movie.number_of_seasons)) ? 'tv' : 'movie';
-      if (movie && movie.id && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb) {
-        Lampa.Api.sources.tmdb.get(mType + '/' + movie.id + '/videos?language=ru-RU', {}, function (vRes) {
-          var res = (vRes && Array.isArray(vRes.results)) ? vRes.results : [];
-          if (!res.length) {
-            Lampa.Api.sources.tmdb.get(mType + '/' + movie.id + '/videos', {}, function (vRes2) {
-              var res2 = (vRes2 && Array.isArray(vRes2.results)) ? vRes2.results : [];
-              showNativeList(res2);
-            }, function () { showNativeList([]); });
-          } else {
-            showNativeList(res);
+      var proxies = [
+        'https://api.codetabs.' + 'com/v1/proxy?quest=' + encodeURIComponent(apiAlt),
+        'https://cors.' + 'lol/?url=' + encodeURIComponent(apiAlt),
+        'https://api.allorigins.' + 'win/raw?url=' + encodeURIComponent(apiAlt)
+      ];
+      var idx = 0, ok = false;
+      function tryNext() {
+        if (ok || idx >= proxies.length) {
+          if (!ok) {
+            openSelectModal([{
+              title: title + ' — Открыть поиск на RuTube',
+              sub: 'Прямой переход на RuTube',
+              extUrl: 'https://' + host + '/search/?query=' + q,
+              thumb: (movie && movie.backdrop_path) ? Lampa.Api.img(movie.backdrop_path, 'w300') : ''
+            }]);
           }
-        }, function () { showNativeList([]); });
-      } else {
-        showNativeList([]);
-      }
-      function showNativeList(list) {
-        if (!list.length) {
-          if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Трейлеры для этого фильма не найдены');
           return;
         }
-        openSelectModal(list.slice(0, 8).map(function (v) {
-          return {
-            title: v.name || (title + ' — Трейлер'),
-            sub: 'Русский дубляж · ' + (v.type || 'Трейлер'),
-            embed: v.site === 'Vimeo' ? ('https://player.vimeo.' + 'com/video/' + v.key + '?autoplay=1') : ('https://www.youtube.' + 'com/embed/' + v.key + '?autoplay=1&rel=0'),
-            thumb: v.key ? ('https://i.ytimg.' + 'com/vi/' + v.key + '/hqdefault.jpg') : ''
-          };
-        }));
+        var u = proxies[idx++];
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', u, true);
+        xhr.timeout = 4500;
+        xhr.onload = function () {
+          if (ok) return;
+          try {
+            var d = JSON.parse(xhr.responseText);
+            if (d && typeof d.contents === 'string') d = JSON.parse(d.contents);
+            var list = (d && d.results) ? d.results : [];
+            var trailers = list.filter(function (v) { return v && v.id && !v.is_adult; }).slice(0, 8);
+            if (trailers.length) {
+              ok = true;
+              openSelectModal(trailers.map(function (v) {
+                var dur = v.duration ? Math.floor(v.duration / 60) + ':' + ('0' + (v.duration % 60)).slice(-2) : '';
+                return {
+                  title: v.title || 'Трейлер',
+                  sub: (v.author && v.author.name ? v.author.name : 'RuTube') + (dur ? ' · ' + dur : ''),
+                  vid: v.id,
+                  thumb: v.thumbnail_url || ''
+                };
+              }));
+              return;
+            }
+          } catch (e) {}
+          tryNext();
+        };
+        xhr.onerror = xhr.ontimeout = function () { if (!ok) tryNext(); };
+        xhr.send();
       }
+      tryNext();
     }
-    var apiAlt = 'https://' + 'rutube.' + 'ru/api/search/video/?query=' + q + '&page=1&per_page=10&format=json';
     var sources = [
       apiSearch,
       'https://' + 'corsproxy.' + 'io/?' + encodeURIComponent(apiAlt),
@@ -7617,7 +7649,7 @@
     var preloadTopAndCore = function () {
       if (!Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb) return;
       var urls = [];
-      getTopVisits(3).forEach(function (v) { if (v.url && v.url.indexOf('podbor_tag') === -1) urls.push(v.url + (v.url.indexOf('?') >= 0 ? '&' : '?') + 'page=1'); });
+      getTopVisits(3).forEach(function (v) { if (v.url && v.url.indexOf('podbor_tag') === -1) { var cu = v.url.replace(/([?&])page=\d+&?/g, '$1').replace(/[?&]$/, ''); urls.push(cu + (cu.indexOf('?') >= 0 ? '&' : '?') + 'page=1'); } });
       var base = ['movie/now_playing?page=1', 'tv/on_the_air?page=1', 'trending/all/day?page=1'];
       if (mode === 'max') base = base.concat(['movie/popular?page=1', 'tv/popular?page=1']);
       base.forEach(function (u) { if (urls.indexOf(u) === -1) urls.push(u); });
@@ -7656,9 +7688,20 @@
     };
     var runMain = function (cb) { if (typeof window._podborWarmup === 'function') window._podborWarmup(cb); else if (typeof cb === 'function') cb(); };
     var runIptv = function (cb) { if (typeof window._iptvBgWarmup === 'function') window._iptvBgWarmup(cb); else if (typeof cb === 'function') cb(); };
+    var startScr = 'main';
+    try { startScr = Lampa.Storage.get('suite_start_screen', 'main') || 'main'; } catch (e) {}
+    if (startScr === 'auto_fav') { var tFav = getTopVisits(1)[0]; startScr = (tFav && tFav.comp === 'iptv') ? 'iptv' : 'main'; }
+    var delayMs = (function(){ var pm='lite'; try{pm=Lampa.Storage.get('suite_perf_mode','lite');}catch(e){} return pm==='max'?1800:(pm==='medium'?3200:5000); })();
     setTimeout(function () {
-      runIptv(function () { setTimeout(function () { runMain(function () { setTimeout(preloadTopAndCore, 700); }); }, 500); });
-    }, (function(){ var pm='lite'; try{pm=Lampa.Storage.get('suite_perf_mode','lite');}catch(e){} return pm==='max'?2000:(pm==='medium'?3500:5500); })());
+      if (startScr === 'iptv') {
+        runIptv(function () { setTimeout(function () { runMain(function () { setTimeout(preloadTopAndCore, 600); }); }, 500); });
+      } else if (startScr === 'main') {
+        runMain(function () { setTimeout(function () { runIptv(function () { setTimeout(preloadTopAndCore, 600); }); }, 500); });
+      } else {
+        preloadTopAndCore();
+        setTimeout(function () { runIptv(function () { setTimeout(runMain, 500); }); }, 900);
+      }
+    }, delayMs);
   }
 
   if (window.appready) startSmartPreloader();

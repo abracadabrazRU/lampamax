@@ -3582,7 +3582,7 @@
                 onBack: _this2.displaySettings.bind(_this2)
               });
             } else {
-              _logoCache = { ok: {}, bad: {}, count: 0 }; try { sessionStorage.removeItem('iptv_bad_logos'); } catch (e) {} DB.deleteData('playlist', _this2.playlist.id)["finally"](function () {
+              _logoCache = { ok: {}, bad: {}, count: 0 }; try { sessionStorage.removeItem('iptv_bad_logos'); } catch (e) {} window._iptvWarmCache = null; DB.deleteData('playlist', _this2.playlist.id)["finally"](function () {
                 Compat.noty(Lampa.Lang.translate('iptv_cache_clear'));
               });
               Lampa.Controller.toggle('content');
@@ -5436,13 +5436,13 @@
       this.inner_listener.follow('play-archive', function (d) { var exp = _this.html && _this.html.querySelector('.iptv-content__details.is-expanded'); if (exp) exp.classList.remove('is-expanded'); _this.playArchive(d); });
       this.active = this.menu;
       window.cub_iptv_no_autoplay = false;
-      window.cub_iptv_reload = function () {
+      window.cub_iptv_reload = function () { window._iptvWarmCache = null; window._iptvForceReload = true;
         if (_this.playlist_data) {
           window.cub_iptv_no_autoplay = true;
           _this.load(_this.playlist_data);
         }
       };
-      window.cub_iptv_rebuild = function () {
+      window.cub_iptv_rebuild = function () { window._iptvWarmCache = null;
         if (_this.raw_channels) {
           window.cub_iptv_no_autoplay = true;
           _this.build(_this.last_data);
@@ -5533,6 +5533,9 @@
             data.playlist.channels = work;
             data.playlist.menu = AutoGroups.sortMenu(Filters.menu(work));
           }
+        }
+        if (this.playlist_data && this.playlist_data.id) {
+          window._iptvWarmCache = { id: this.playlist_data.id, data: data, raw: this.raw_channels };
         }
         this.menu.build(data);
         this.listener.send('display', this);
@@ -5744,7 +5747,19 @@
     },
     render: function () { return this.empty ? this.empty.render(true) : this.html; },
     load: function (playlist) {
-      this.playlist_data = playlist; this.raw_channels = null; Sync.check(); var _this4 = this; this.listener.send('loading');
+      this.playlist_data = playlist; this.raw_channels = null; Sync.check(); var _this4 = this;
+      var warm = window._iptvWarmCache;
+      if (warm && warm.id === playlist.id && warm.data && !window._iptvForceReload) {
+        this.raw_channels = warm.raw;
+        window.cub_iptv_raw_channels = warm.raw;
+        this.last_data = warm.data;
+        this.empty = false;
+        this.menu.build(warm.data);
+        this.listener.send('display', this);
+        return;
+      }
+      window._iptvForceReload = false;
+      this.listener.send('loading');
       Api.playlist(playlist).then(function (d) { _this4.build(d); })["catch"](function (e) {
         var msg = typeof e == 'string' ? e : (e.responseJSON && e.responseJSON.text ? Lampa.Lang.translate('iptv_error_connect') + ': ' + Utils.escape(e.responseJSON.text) : (e.message || ''));
         _this4.empty = Compat.emptyView({ descr: '<div style="width: 60%; margin:0 auto; line-height: 1.4">' + Lampa.Lang.translate('iptv_noload_playlist') + (msg ? '<br><br>' + msg : '') + '</div>' });

@@ -2054,36 +2054,68 @@
       var isObj = chOrName && typeof chOrName === 'object';
       if (isObj && chOrName._is_foreign_cached !== undefined) return chOrName._is_foreign_cached;
       var name = isObj ? chOrName.name : chOrName;
-      var codes = '|UA|US|UK|USA|GB|IT|PL|ES|GR|TR|PK|KZ|NL|DE|PT|IL|CZ|BY|AU|FR|HU|SE|CN|BG|AR|MX|JP|RO|RS|MD|GE|AM|AZ|UZ|LT|LV|EE|IN|IR|SA|AE|EG|CA|BR|KR|CH|AT|BE|NO|DK|FI|IE|NZ|TH|VN|ID|MY|PH|SG|TW|HK|CO|CL|PE|VE|ZA|NG|KE|QA|KW|OM|BH|JO|LB|MA|TN|DZ|AL|MK|HR|SI|SK|BA|ME|KG|TJ|TM|';
+      var origGrp = isObj ? (chOrName._group_original || chOrName.group || '') : '';
       var raw = String(name || '').trim();
+      var low = raw.toLowerCase();
       var res = false;
-      var pfx = raw.match(/^(?:\[([a-zA-Z]{2,3})\]|\(([a-zA-Z]{2,3})\)|([a-zA-Z]{2,3})(?:\s*[:|\-\/]\s*|\s+(?=[A-Z0-9])))/);
-      if (pfx) {
-        var pc = (pfx[1] || pfx[2] || pfx[3] || '').toUpperCase();
-        if (pc && pc !== 'RU' && pc !== 'TV' && pc !== 'HD' && pc !== 'SD' && pc !== '4K' && codes.indexOf('|' + pc + '|') >= 0) res = true;
+
+      // Явные маркеры русскоязычного канала (защита от ложных срабатываний)
+      var hasRu = /(русск|russian|наш[аеи]?\b|\bru\b|\brus\b|россия|москва|ссср|советск)/i.test(low);
+
+      if (!hasRu) {
+        // 1. Языковые пометки в названии (English, Deutsch, Turkish, Polish и др.)
+        if (/\b(english|eng|deutsch|german|francais|français|french|espanol|español|spanish|italiano|italian|turkce|türkçe|turkish|arabic|polski|polish|portuguese|português|ukrainian|українськ|казах|қазақ|беларус|uzbek|azerbaijan|armenian|georgian|romana|română|cesky|česky|magyar|svenska|norsk|dansk|suomi|nederlands|hindi|korean|japanese|chinese)\b/i.test(low)) {
+          res = true;
+        }
+        // 2. International каналы (кроме российских СТС/ТНТ/РЕН/НТВ/Первый/Мир/Пятница/Домашний/ТВЦ/Звезда)
+        else if (/\binternational\b/i.test(low) && !/(тнт|tnt|стс|ctc|рен|ren|нтв|ntv|первый|россия|пятница|домашний|мир|твц|звезда|rtvi|ртр)/i.test(low)) {
+          res = true;
+        }
+        // 3. Зарубежные новостные, деловые, спортивные, музыкальные и эфирные сети без RU-версии
+        else if (/^(?:cgtn|nhk world|france 24|al jazeera|bbc world|bbc news|bbc one|bbc two|bbc four|cnn|bloomberg|cnbc|fox news|sky news|msnbc|euronews|deutsche welle|dw|rt|russia today|arirang|trt world|wion|i24news|press tv|c-span|sky sport|tnt sports|bt sport|bein sports?|espn|dazn|arena sport|sport klub|nova sport|magenta sport|canal\+? sport|polsat sport|eleven sports|supersport|fox sports|trt spor|tivibu spor|spor smart|diema sport|ring bg|digi sport|orange sport|prima sport|cytavision|cosmote sport|sport1 de|sportdigital|mcm top|mcm pop|nrj hits|rfm tv|cstar|trace urban|trace latina|trace tropical|deluxe music|kiss kiss tv|rtl 102\.5|radio italia|v2beat|4fun|eska tv|polo tv|kino polska|stars\.tv|power tv|nuta\.tv|now 70s|now 80s|now 90s|now rock|clubland|kerrang|kiss tv|4music|kronehit|gotv|zdf|ard|das erste|rtl|sat\.1|prosieben|vox|kabel eins|arte|3sat|orf|srf|tf1|france 2|france 3|france 5|m6|rai 1|rai 2|rai 3|canale 5|italia 1|rete 4|tve|antena 3|telecinco|la sexta|tvp1|tvp2|polsat|tvn|1\+1|2\+2|стб|ictv|новий канал|інтер|трк україна|тет|нло tv|qazaqstan|хабар|ктк|31 канал|нтк|астана tv|онт|ств|рустави 2|imedi)(?:$|\s|[\(\[\:\-\/])/i.test(low)) {
+          res = true;
+        }
       }
+
+      // 4. Коды стран в префиксах, скобках и суффиксах (UA, US, UK, DE, PL, TR, KZ и др.)
       if (!res) {
-        var br = raw.match(/[\(\[]\s*([a-zA-Z]{2,3})\s*[\)\]]/g);
-        if (br) {
-          for (var bi = 0; bi < br.length; bi++) {
-            var bc = br[bi].replace(/[^a-zA-Z]/g, '').toUpperCase();
-            if (bc && bc !== 'RU' && codes.indexOf('|' + bc + '|') >= 0) { res = true; break; }
+        var codes = '|UA|US|UK|USA|GB|IT|PL|ES|GR|TR|PK|KZ|NL|DE|PT|IL|CZ|BY|AU|FR|HU|SE|CN|BG|AR|MX|JP|RO|RS|MD|GE|AM|AZ|UZ|LT|LV|EE|IN|IR|SA|AE|EG|CA|BR|KR|CH|AT|BE|NO|DK|FI|IE|NZ|TH|VN|ID|MY|PH|SG|TW|HK|CO|CL|PE|VE|ZA|NG|KE|QA|KW|OM|BH|JO|LB|MA|TN|DZ|AL|MK|HR|SI|SK|BA|ME|KG|TJ|TM|';
+        var pfx = raw.match(/^(?:\[([a-zA-Z]{2,3})\]|\(([a-zA-Z]{2,3})\)|([a-zA-Z]{2,3})(?:\s*[:|\-\/]\s*|\s+(?=[A-Z0-9])))/);
+        if (pfx) {
+          var pc = (pfx[1] || pfx[2] || pfx[3] || '').toUpperCase();
+          if (pc && pc !== 'RU' && pc !== 'TV' && pc !== 'HD' && pc !== 'SD' && pc !== '4K' && codes.indexOf('|' + pc + '|') >= 0) res = true;
+        }
+        if (!res) {
+          var br = raw.match(/[\(\[]\s*([a-zA-Z]{2,3})\s*[\)\]]/g);
+          if (br) {
+            for (var bi = 0; bi < br.length; bi++) {
+              var bc = br[bi].replace(/[^a-zA-Z]/g, '').toUpperCase();
+              if (bc && bc !== 'RU' && codes.indexOf('|' + bc + '|') >= 0) { res = true; break; }
+            }
           }
         }
-      }
-      if (!res) {
-        var t = raw.replace(/\s*[\(\[][^\)\]]*[\)\]]\s*$/g, ' ').trim();
-        var guard = 0;
-        while (guard++ < 8) {
-          var m = t.match(/\s+\b(?:4k|uhd|fhd|hdtv|hd|orig|sd|1080p|1080i|720p|hevc|50|60)\b\s*$/i);
-          if (m) { t = t.slice(0, m.index).trim(); continue; }
-          var m2 = t.match(/\s+[+-]?\d+\s*$/);
-          if (m2) { t = t.slice(0, m2.index).trim(); continue; }
-          break;
+        if (!res) {
+          var t = raw.replace(/\s*[\(\[][^\)\]]*[\)\]]\s*$/g, ' ').trim();
+          var guard = 0;
+          while (guard++ < 8) {
+            var m = t.match(/\s+\b(?:4k|uhd|fhd|hdtv|hd|orig|sd|1080p|1080i|720p|hevc|50|60)\b\s*$/i);
+            if (m) { t = t.slice(0, m.index).trim(); continue; }
+            var m2 = t.match(/\s+[+-]?\d+\s*$/);
+            if (m2) { t = t.slice(0, m2.index).trim(); continue; }
+            break;
+          }
+          var m3 = t.match(/(?:^|[\s:|\-\/])([a-zA-Z]{2,3})$/);
+          if (m3 && codes.indexOf('|' + m3[1].toUpperCase() + '|') >= 0) res = true;
         }
-        var m3 = t.match(/(?:^|[\s:|\-\/])([a-zA-Z]{2,3})$/);
-        if (m3 && codes.indexOf('|' + m3[1].toUpperCase() + '|') >= 0) res = true;
       }
+
+      // 5. Проверка по названию исходной группы плейлиста (если в группе указана чужая страна/язык)
+      if (!res && !hasRu && origGrp) {
+        if (/\b(english|deutsch|german|french|français|spanish|español|italian|turkish|türkçe|arabic|polish|polski|ukrainian|українськ|казах|қазақ|belarus|беларус|foreign|иностранн|зарубежн тв|usa|uk|germany|france|italy|spain|turkey|poland|israel|armenia|georgia|azerbaijan|uzbekistan)\b/i.test(origGrp.toLowerCase())) {
+          res = true;
+        }
+      }
+
       if (isObj) chOrName._is_foreign_cached = res;
       return res;
     },
@@ -6966,7 +6998,6 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     }
     return bufView;
   }
-
   function parseFinish() {
     string_data = '';
     percent = -1;

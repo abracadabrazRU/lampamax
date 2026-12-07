@@ -733,7 +733,7 @@
 
     Lampa.SettingsApi.addParam({
       component: 'modern_ui',
-      param: { name: 'modern_ui_trailer_source', type: 'select', values: { ask: 'Спрашивать (RuTube или YouTube)', rutube: 'Российские сервисы (RuTube → Кинопоиск → VK → Mail.ru)', 'default': 'Всегда YouTube (штатный)' }, 'default': 'rutube' },
+      param: { name: 'modern_ui_trailer_source', type: 'select', values: { ask: 'Спрашивать (RuTube или YouTube)', rutube: 'Российские сервисы (RuTube → Кинопоиск → VK → Mail.ru)', 'default': 'Всегда YouTube (штатный)' }, 'default': 'ask' },
       field: { name: 'Источник трейлеров для фильмов' }
     });
 
@@ -773,7 +773,7 @@
         setField('modern_ui_hide_dups', true);
         setField('modern_ui_clock_pos', 'tr');
         setField('modern_ui_back_btn', 'auto');
-        setField('modern_ui_trailer_source', 'rutube');
+        setField('modern_ui_trailer_source', 'ask');
         applyTheme();
         if (Lampa.Settings && typeof Lampa.Settings.update === 'function') Lampa.Settings.update();
         if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Настройки интерфейса сброшены');
@@ -843,7 +843,7 @@
       'body.mui-color-buttons .view--online svg,body.mui-color-buttons .view--onlines_v1 svg,body.mui-color-buttons .open--menu svg{color:#38bdf8 !important}',
       'body.mui-color-buttons .view--torrent svg{color:#22c55e !important}',
       'body.mui-color-buttons .view--trailer svg,.button--trailer svg{color:#f43f5e !important}',
-      'body.mui-hide-trailers .items-line--type-trailer{display:none !important}',
+      'body.mui-hide-trailers .items-line--type-trailer{display:none !important}.full-start__buttons .button--trailer:not(.mui-custom-trailer)~.mui-custom-trailer,.full-start-new__buttons .button--trailer:not(.mui-custom-trailer)~.mui-custom-trailer{display:none !important}',
       
       'body.mui-hide-ss-clock .screensaver__datetime{display:none !important}',
       '#mui-player-clock{position:fixed;z-index:51;font-size:1.45em;font-weight:600;padding:0.25em 0.65em;border-radius:0.5em;background:rgba(0,0,0,0.45);color:#fff;pointer-events:none;transition:opacity 0.25s ease}',
@@ -940,7 +940,7 @@
     setTimeout(function () { addHeaderAndMenuButtons(); applyTweaks(); }, 1200);
     function bindTrailerBtn(root, mv) {
       var scope = (root && root !== document) ? root : (document.querySelector('.activity--active') || document);
-      var trBtn = scope.querySelector('.full-start .view--trailer, .full-start .button--trailer, .full-start-new .view--trailer, .full-start-new .button--trailer');
+      var trBtn = scope.querySelector('.view--trailer:not(.mui-custom-trailer), .button--trailer:not(.mui-custom-trailer)');
       if (!trBtn) {
         var btns = scope.querySelector('.full-start__buttons, .full-start-new__buttons');
         if (btns && !btns.querySelector('.mui-custom-trailer')) {
@@ -969,19 +969,28 @@
         $(trBtn).on('hover:enter', function (e) {
           if (trBtn._muiBypass) { trBtn._muiBypass = false; return; }
           var src = getField('modern_ui_trailer_source', 'ask');
-          if (src === 'rutube' || trBtn.classList.contains('mui-custom-trailer')) { e.stopImmediatePropagation(); searchRutubeTrailer(mv); }
-          else if (src === 'ask') {
-            e.stopImmediatePropagation();
-            Lampa.Select.show({
-              title: 'Где смотреть трейлер?',
-              items: [{ title: '🇷🇺 RuTube (без VPN)', act: 'rt' }, { title: '▶️ YouTube (штатный)', act: 'yt' }],
-              onSelect: function (s) {
-                if (s.act === 'rt') searchRutubeTrailer(mv);
-                else if (trBtn.classList.contains('mui-custom-trailer')) { if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('В TMDB нет YouTube-трейлера для этого фильма'); }
-                else { trBtn._muiBypass = true; $(trBtn).trigger('hover:enter'); }
+          if (src === 'rutube') { e.stopImmediatePropagation(); searchRutubeTrailer(mv); return; }
+          if (src === 'default' && !trBtn.classList.contains('mui-custom-trailer')) return;
+          e.stopImmediatePropagation();
+          Lampa.Select.show({
+            title: 'Трейлеры',
+            items: [
+              { title: '🎬 Трейлеры', subtitle: 'RuTube · Кинопоиск · VK · Mail.ru', act: 'rt' },
+              { title: '▶️ Трейлеры YouTube', subtitle: 'Штатный плеер Lampa', act: 'yt' }
+            ],
+            onSelect: function (sel) {
+              if (sel.act === 'rt') searchRutubeTrailer(mv);
+              else {
+                var nativeBtn = scope.querySelector('.view--trailer:not(.mui-custom-trailer), .button--trailer:not(.mui-custom-trailer)');
+                if (nativeBtn) {
+                  nativeBtn._muiBypass = true;
+                  $(nativeBtn).trigger('hover:enter');
+                } else if (Lampa.Noty && Lampa.Noty.show) {
+                  Lampa.Noty.show('В TMDB нет трейлера YouTube для этого фильма');
+                }
               }
-            });
-          }
+            }
+          });
         });
       }
     }

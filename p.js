@@ -43,8 +43,7 @@
     }
   };
 
-  try { localStorage.setItem('suite_sleep_timer', '0'); } catch (e) {}
-  try {
+    try {
     if (localStorage.getItem('lampamax_ver') !== LAMPAMAX_VER) {
       localStorage.setItem('lampamax_ver', LAMPAMAX_VER);
       for (var mi = sessionStorage.length - 1; mi >= 0; mi--) {
@@ -61,6 +60,7 @@
     } catch (e) { return true; }
   }
 
+  if (Lampa.SettingsApi && typeof Lampa.SettingsApi.addParam === 'function' && !Lampa.SettingsApi._lmxGuarded) { Lampa.SettingsApi._lmxGuarded = true; var _origAddP = Lampa.SettingsApi.addParam.bind(Lampa.SettingsApi); var _seenP = {}; Lampa.SettingsApi.addParam = function (cfg) { var pk = cfg && cfg.component && cfg.param && cfg.param.name ? (cfg.component + ':' + cfg.param.name) : ''; if (pk) { if (_seenP[pk]) return; _seenP[pk] = 1; } return _origAddP(cfg); }; }
   function initSuiteHub() {
     if (!Lampa.SettingsApi) return;
     Lampa.SettingsApi.addComponent({
@@ -195,9 +195,6 @@
     });
     Lampa.SettingsApi.addParam({ component: 'lampa_suite_hub', param: { name: 'suite_skip_intro', type: 'trigger', 'default': true }, field: { name: '⏭️ Пропуск заставок и титров', description: 'Показывает кнопки +85 сек в начале серии и перехода к следующей на титрах' } });
     Lampa.SettingsApi.addParam({ component: 'lampa_suite_hub', param: { name: 'suite_autopilot', type: 'trigger', 'default': true }, field: { name: '📡 Авто-пилот качества и зеркал', description: 'Подбирает качество под экран (1080p/4K), меняет лагающий поток и зеркала TMDB' } });
-    Lampa.SettingsApi.addParam({ component: 'lampa_suite_hub', param: { name: 'suite_sleep_timer', type: 'select', values: { '0': 'Выключен', '15': '15 минут', '30': '30 минут', '45': '45 минут', '60': '60 минут', '90': '90 минут' }, 'default': '0' }, field: { name: '💤 Таймер сна', description: 'Автоматически остановит видео через заданное время' }, onChange: function (val) { if (typeof window._lampamaxSetSleep === 'function') window._lampamaxSetSleep(parseInt(val, 10) || 0); } });
-    Lampa.SettingsApi.addParam({ component: 'lampa_suite_hub', param: { type: 'button' }, field: { name: '📤 Экспорт всех настроек LampaMax (копировать)' }, onChange: function () { try { var d = {}; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && (k.indexOf('suite_') === 0 || k.indexOf('modern_ui_') === 0 || k.indexOf('podbor_v2_') === 0 || k.indexOf('iptv_') === 0 || k === 'tmdb_img_mirror') && k.indexOf('iptv_sync_playlist_') !== 0 && k !== 'iptv_play_history_main_board') d[k] = localStorage.getItem(k); } var code = 'LMX1:' + JSON.stringify(d); window._lmxCopy(code, 'Код настроек скопирован (' + Object.keys(d).length + ' параметров)'); } catch (e) {} } });
-    Lampa.SettingsApi.addParam({ component: 'lampa_suite_hub', param: { type: 'button' }, field: { name: '📥 Импорт настроек LampaMax (вставить код)' }, onChange: function () { Lampa.Input.edit({ title: 'Вставьте код настроек LMX1:...', value: '', free: true, nosave: true }, function (txt) { if (!txt || txt.indexOf('LMX1:') !== 0) { if (Lampa.Noty) Lampa.Noty.show('Неверный формат кода'); return; } try { var obj = JSON.parse(txt.slice(5)), c = 0; for (var k in obj) if (Object.prototype.hasOwnProperty.call(obj, k)) { try { if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === 'function') Lampa.Storage.set(k, obj[k]); else localStorage.setItem(k, obj[k]); c++; } catch (qe) {} } if (Lampa.Noty) Lampa.Noty.show('Импортировано ' + c + ' настроек. Перезагрузите Lampa'); } catch (e) { if (Lampa.Noty) Lampa.Noty.show('Ошибка чтения кода'); } }); } });
     Lampa.SettingsApi.addParam({
       component: 'lampa_suite_hub',
       param: { type: 'button' },
@@ -393,7 +390,7 @@
     interface: 1, player: 1, parser: 1, server: 1, tmdb: 1,
     plugins: 1, extensions: 1, account: 1, sync: 1, cloud: 1,
     parental_control: 1, more: 1, about: 1, subtitles: 1, screensaver: 1, torrserver: 1, backup: 1, network: 1,
-    modern_ui: 1, modern_ui_plugins: 1, lampa_suite_hub: 1
+    modern_ui: 1, modern_ui_plugins: 1, lampa_suite_hub: 1, iptv: 1, porborki: 1, tmdb_proxy_fast: 1, iptv_guide: 1
   };
 
   var PLUGIN_GROUPS = [
@@ -453,7 +450,7 @@
     document.body.classList.toggle('mui-color-votes', !!getField('modern_ui_color_votes', true));
     document.body.classList.toggle('mui-color-buttons', !!getField('modern_ui_color_buttons', true));
     document.body.classList.toggle('mui-hide-trailers', !!getField('modern_ui_hide_trailers', false));
-    document.body.classList.toggle('mui-hide-ss-clock', !!getField('modern_ui_hide_ss_clock', false));
+    
 
     var reloadBtn = document.getElementById('mui-reload-btn');
     if (reloadBtn) reloadBtn.style.display = getField('modern_ui_reload_btn', true) ? '' : 'none';
@@ -913,6 +910,7 @@
       component: 'modern_ui',
       param: {
         name: 'modern_ui_clock_pos',
+        parent: 'modern_ui_player_clock',
         type: 'select',
         values: {
           tr: 'Справа сверху',
@@ -926,26 +924,7 @@
       field: { name: 'Положение часов в плеере' }
     });
 
-    Lampa.SettingsApi.addParam({
-      component: 'modern_ui',
-      param: { name: 'modern_ui_reload_btn', type: 'trigger', 'default': true },
-      field: { name: 'Кнопка перезагрузки в шапке' },
-      onChange: applyTweaks
-    });
-    Lampa.SettingsApi.addParam({
-      component: 'modern_ui',
-      param: { name: 'modern_ui_back_btn', type: 'select', values: { auto: 'Авто (на телефонах и планшетах)', on: 'Всегда включена', off: 'Выключена' }, 'default': 'auto' },
-      field: { name: 'Кнопка «Назад» у правого края экрана', description: 'На ТВ с пультом автоматически скрывается' },
-      onChange: applyTweaks
-    });
-
-    Lampa.SettingsApi.addParam({ component: 'modern_ui', param: { type: 'title' }, field: { name: 'Меню, Главная и Папки плагинов' } });
-
-    Lampa.SettingsApi.addParam({
-      component: 'modern_ui',
-      param: { name: 'modern_ui_trailer_source', type: 'select', values: { ask: 'Спрашивать (RuTube или YouTube)', rutube: 'Российские сервисы (RuTube → Кинопоиск → VK → Mail.ru)', 'default': 'Всегда YouTube (штатный)' }, 'default': 'ask' },
-      field: { name: 'Источник трейлеров для фильмов' }
-    });
+    
 
     Lampa.SettingsApi.addParam({
       component: 'modern_ui',
@@ -954,18 +933,7 @@
       onChange: applyTweaks
     });
 
-    Lampa.SettingsApi.addParam({
-      component: 'modern_ui',
-      param: { name: 'modern_ui_hide_ss_clock', type: 'trigger', 'default': false },
-      field: { name: 'Скрыть часы на заставке (защита OLED)' },
-      onChange: applyTweaks
-    });
-
-    Lampa.SettingsApi.addParam({
-      component: 'modern_ui',
-      param: { name: 'modern_ui_hide_dups', type: 'trigger', 'default': true },
-      field: { name: 'Скрывать плагины из общего списка настроек', description: 'Собирает их в единую папку «Настройки плагинов»' }
-    });
+    
 
     Lampa.SettingsApi.addParam({
       component: 'modern_ui',
@@ -977,12 +945,9 @@
         setField('modern_ui_color_votes', true);
         setField('modern_ui_color_buttons', true);
         setField('modern_ui_player_clock', false);
-        setField('modern_ui_reload_btn', true);
         setField('modern_ui_hide_trailers', false);
-        setField('modern_ui_hide_ss_clock', false);
-        setField('modern_ui_hide_dups', true);
+        
         setField('modern_ui_clock_pos', 'tr');
-        setField('modern_ui_back_btn', 'auto');
         setField('modern_ui_trailer_source', 'ask');
         applyTheme();
         if (Lampa.Settings && typeof Lampa.Settings.update === 'function') Lampa.Settings.update();
@@ -1058,7 +1023,7 @@
       'body.mui-color-buttons .view--trailer svg,.button--trailer svg{color:#f43f5e !important}',
       'body.mui-hide-trailers .items-line--type-trailer{display:none !important}.full-start__buttons .button--trailer:not(.mui-custom-trailer):not(.hide)~.mui-custom-trailer,.full-start-new__buttons .button--trailer:not(.mui-custom-trailer):not(.hide)~.mui-custom-trailer{display:none !important}',
       
-      'body.mui-hide-ss-clock .screensaver__datetime{display:none !important}',
+      
       '#mui-player-clock{position:fixed;z-index:51;font-size:1.45em;font-weight:600;padding:0.25em 0.65em;border-radius:0.5em;background:rgba(0,0,0,0.45);color:#fff;pointer-events:none;transition:opacity 0.25s ease}',
       '#mui-player-clock.is-hidden{opacity:0}',
       '#mui-back-btn{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:105;width:2.6em;height:5.2em;border-radius:1.2em 0 0 1.2em;background:rgba(255,255,255,0.88);color:#000;display:none;align-items:center;justify-content:center;box-shadow:-4px 0 16px rgba(0,0,0,0.35);cursor:pointer}',
@@ -1097,6 +1062,7 @@
   function initPlayerClock() {
     if (window._muiClockTimer) clearInterval(window._muiClockTimer);
     window._muiClockTimer = setInterval(function () {
+      if (!document.querySelector('.player')) { var ce = document.getElementById('mui-player-clock'); if (ce) ce.remove(); return; }
       if (document.hidden) return;
       var player = document.querySelector('.player');
       var clockEl = document.getElementById('mui-player-clock');
@@ -2012,7 +1978,7 @@
   var Filters = {
     channels: function channels(list) {
       var only_hd = Compat.field('iptv_only_hd', false);
-      var only_rec = Compat.field('iptv_only_rec', false);
+      
       var hide_foreign = Compat.field('iptv_hide_foreign', true);
       var hide_orig_only = Compat.field('iptv_hide_orig_only', false); var hide_retro = Compat.field('iptv_hide_retro', false);
       var hidden_groups = HiddenGroups.list();
@@ -2025,7 +1991,7 @@
       for (var i = 0; i < list.length; i++) {
         var channel = list[i];
         if (only_hd && !Filters.isHD(channel)) continue;
-        if (only_rec && !Utils.hasArchive(channel)) continue;
+        
         if (hide_foreign && Filters.isForeign(channel)) continue;
         if (hide_orig_only && channel._orig_only) continue; if (hide_retro && (Filters.isRetro(channel)||Filters.isOldCartoons(channel))) continue;
         if (has_hidden_groups) {
@@ -6197,7 +6163,7 @@
         channel.icons = []; channel.original = original; _this2._current_playing_orig = original;
         if (timeshift) {
           channel.shift = timeshift;
-          channel.url = Url.prepareUrl(Url.catchupUrl(original.url, channel.catchup.type, channel.catchup.source), _this2.archive.program);
+          var _cu = channel.catchup || {}; channel.url = Url.prepareUrl(Url.catchupUrl(original.url, _cu.type, _cu.source), _this2.archive.program);
         }
         if (Locked.find(Locked.format('channel', original))) channel.locked = true;
         if (Favorites.find(original)) channel.icons.push(Lampa.Template.get('cub_iptv_icon_fav', {}, true));
@@ -6274,7 +6240,7 @@
               setTimeout(function () { Lampa.Keypad.listener.send('keydown', { code: 13 }); }, 70);
             }
           };
-          var onRemoteInput = function (e) {
+          var onRemoteInput = function (e) { if (!window._iptvActiveChannels) return;
             if (!window.iptv_mobile) return;
             if (e.type === 'touchstart') lastTouchTs = Date.now();
             else if (e.type === 'click' && Date.now() - lastTouchTs < 600) return;
@@ -6294,7 +6260,7 @@
         if (!window._iptvDeskArrowInstalled) {
           window._iptvDeskArrowInstalled = true;
           var _arrowEnterTimer = null;
-          var onDeskArrowSwitch = function (e) {
+          var onDeskArrowSwitch = function (e) { if (!window._iptvActiveChannels) return;
             var code = e && (e.keyCode || e.which || e.code);
             if (code === 13 && window._iptvNumBuf && document.querySelector('.player') && !document.body.classList.contains('modal--open') && !document.body.classList.contains('selectbox--open') && !document.querySelector('.keyboard, .simple-keyboard')) {
               if (e.preventDefault) e.preventDefault();
@@ -7061,6 +7027,10 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     };
 
     xhr.onload = xhr.onprogress = function (e) {
+      if (this.status && this.status >= 400) {
+        if (e.type === 'load') { parseFinish(); listener.send('error', { text: 'HTTP ' + this.status }); }
+        return;
+      }
       this_res = this;
       load_end = e.type === 'load';
     };
@@ -7104,11 +7074,13 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       key: "init",
       value: function init() {
         var _this = this;
-        var curG = Compat.field('iptv_guide_url'); if (!curG || curG.indexOf('iptvx.one')>=0 || curG.indexOf('it999')>=0) { Compat.set('iptv_guide_custom', true); Compat.set('iptv_guide_url', 'https://epg.one/epg2.xml.gz'); } if (Compat.field('iptv_guide_update_after_start') || !(Compat.object('iptv_guide_updated_status').time)) this.update();
+        var curG = Compat.field('iptv_guide_url'); if (!curG || curG.indexOf('https://https://')>=0 || curG.indexOf('iptvx.one')>=0 || curG.indexOf('it999')>=0) { Compat.set('iptv_guide_custom', true); Compat.set('iptv_guide_url', 'https://raw.githubusercontent.com/kilvn/iptv/master/epg.xml.gz'); } if (Compat.field('iptv_guide_update_after_start') || !(Compat.object('iptv_guide_updated_status').time)) this.update();
         if (this.update_timer) clearInterval(this.update_timer);
         this.update_timer = setInterval(function () {
-          var lastupdate = Compat.object('iptv_guide_updated_status').time || 0;
-          if (Compat.field('iptv_guide_interval', '24') > 0 && lastupdate + 1000 * 60 * 60 * Compat.field('iptv_guide_interval', '24') < Date.now()) _this.update();
+          var st = Compat.object('iptv_guide_updated_status');
+          var lastupdate = st.time || 0;
+          var waitMs = st.type === 'error' ? 1800000 : (1000 * 60 * 60 * Compat.field('iptv_guide_interval', '24'));
+          if (Compat.field('iptv_guide_interval', '24') > 0 && lastupdate + waitMs < Date.now()) _this.update();
         }, 1000 * 60);
       }
     }, {
@@ -7435,13 +7407,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     }, '3');
     Lampa.Settings.listener.follow('open', function (e) {
       if (e.name == 'iptv') {
-        if (!Compat.premium()) {
-          var body = e.body.find('.scroll__body > div');
-          var info = $("<div class=\"settings-param selector\" data-type=\"button\" data-static=\"true\">\n                    <div class=\"settings-param__name\">".concat(Lampa.Lang.translate('account_premium_more'), "</div>\n                    <div class=\"settings-param__descr\">").concat(Lampa.Lang.translate('iptv_premium'), "</div>\n                </div>"));
-          info.on('hover:enter', Compat.showPremium);
-          body.prepend('<div class="settings-param-title"><span>' + Lampa.Lang.translate('title_settings') + '</span></div>');
-          body.prepend(info);
-        }
+
       }
 
       if (e.name == 'iptv_guide') {
@@ -7449,7 +7415,8 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
         var parser = window.iptv_guide_update_process;
 
         var listen = function listen() {
-          if (!parser) return;
+          if (!parser || parser._uiListened) return;
+          parser._uiListened = true;
           parser.follow('start', function (data) {
             status.find('.settings-param__name').text(Lampa.Lang.translate('iptv_guide_status_update'));
             status.find('.settings-param__value').text(Lampa.Lang.translate('iptv_guide_status_parsing') + ' ' + (data && data.percent >= 0 ? data.percent.toFixed(2) + '%' : Lampa.Lang.translate('iptv_guide_status_loading')));
@@ -7507,35 +7474,26 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
         if (window.cub_iptv_rebuild) window.cub_iptv_rebuild();
       }
     });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_category_ttl', type: 'select', values: { '0': 'Всегда «Все каналы»', '15': 'Через 15 минут', '30': 'Через 30 минут', '120': 'Через 2 часа', '-1': 'Помнить всегда' }, "default": '30' }, field: { name: 'Сброс папки на «Все каналы»' } }); Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_channel_sort', type: 'select', values: { "default": '#{iptv_param_sort_default}', name: '#{iptv_param_sort_alphabet}', hd: '#{iptv_param_sort_hd}', hd_alpha: '#{iptv_param_sort_hd_alpha}' }, "default": 'name' }, field: { name: Lampa.Lang.translate('iptv_param_channel_sort') }, onChange: function () { if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload(); } });
+    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_category_ttl', type: 'select', values: { '0': 'Всегда «Все каналы»', '15': 'Через 15 минут', '30': 'Через 30 минут', '120': 'Через 2 часа', '-1': 'Помнить всегда' }, "default": '30' }, field: { name: 'Сброс папки на «Все каналы»' } });
+    Lampa.SettingsApi.addParam({ component: 'iptv', param: { type: 'button' }, field: { name: Lampa.Lang.translate('iptv_param_guide') }, onChange: function () { Lampa.Settings.create('iptv_guide', { onBack: function () { Lampa.Settings.create('iptv'); } }); } }); Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_channel_sort', type: 'select', values: { "default": '#{iptv_param_sort_default}', name: '#{iptv_param_sort_alphabet}', hd: '#{iptv_param_sort_hd}', hd_alpha: '#{iptv_param_sort_hd_alpha}' }, "default": 'name' }, field: { name: Lampa.Lang.translate('iptv_param_channel_sort') }, onChange: function () { if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_only_hd', type: 'trigger', "default": false }, field: { name: Lampa.Lang.translate('iptv_param_only_hd') }, onChange: function () { Filters.reload(); } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_only_rec', type: 'trigger', "default": false }, field: { name: Lampa.Lang.translate('iptv_param_only_rec') }, onChange: function () { Filters.reload(); } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_view_in_main', type: 'trigger', "default": true }, field: { name: Lampa.Lang.translate('iptv_param_view_in_main') } });
+    
+    
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { type: 'title' }, field: { name: Lampa.Lang.translate('iptv_param_filters_title') } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_auto_groups', type: 'trigger', "default": true }, field: { name: Lampa.Lang.translate('iptv_param_auto_groups') }, onChange: function () { Filters.reload(); } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_adult_subgroups', type: 'trigger', "default": true }, field: { name: Lampa.Lang.translate('iptv_param_adult_subgroups') }, onChange: function () { Filters.reload(); } });
+    
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_dedup_quality', type: 'trigger', "default": true }, field: { name: Lampa.Lang.translate('iptv_param_dedup_quality') }, onChange: function () { Filters.reload(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_default_quality', type: 'select', values: { "best": 'Наилучшее', "uhd": '4K', "fhd": 'FHD', "hd": 'HD', "sd": 'SD' }, "default": 'hd' }, field: { name: Lampa.Lang.translate('iptv_param_def_quality') }, onChange: function () { Filters.reload(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_hide_foreign', type: 'trigger', "default": true }, field: { name: Lampa.Lang.translate('iptv_param_hide_foreign') }, onChange: function () { Filters.reload(); } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_hide_orig_only', type: 'trigger', "default": false }, field: { name: Lampa.Lang.translate('iptv_param_hide_orig_only') }, onChange: function () { Filters.reload(); } }); Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_hide_retro', type: 'trigger', "default": false }, field: { name: 'Скрывать папку «Ретро» (старое кино, VHS, мульты)' }, onChange: function () { Filters.reload(); } });
+     
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { type: 'button' }, field: { name: Lampa.Lang.translate('iptv_cats_title') }, onChange: function () { HiddenGroups.showManager(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { type: 'button' }, field: { name: Lampa.Lang.translate('iptv_moves_list') }, onChange: function () { Moves.showSelect(window.cub_iptv_raw_channels); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { type: 'button' }, field: { name: Lampa.Lang.translate('iptv_hidden_title') }, onChange: function () { HiddenChannels.showSelect(); } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { type: 'title' }, field: { name: Lampa.Lang.translate('more') } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { type: 'button' }, field: { name: Lampa.Lang.translate('iptv_param_guide') }, onChange: function () { Lampa.Settings.create('iptv_guide', { onBack: function () { Lampa.Settings.create('iptv'); } }); } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_favorite_save', type: 'select', values: { url: '#{iptv_param_save_favorite_url}', name: '#{iptv_param_save_favorite_name}' }, "default": 'url' }, field: { name: Lampa.Lang.translate('iptv_param_save_favorite') } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_favorite_sort', type: 'select', values: { add: '#{iptv_param_sort_add}', name: '#{iptv_param_sort_name}', view: '#{iptv_param_sort_view}' }, "default": 'add' }, field: { name: Lampa.Lang.translate('iptv_param_sort_favorite') }, onRender: function (item) { if (!Compat.premium()) { item.removeClass('selector'); item.append(Lampa.Template.get('cub_iptv_param_lock')); } } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_use_db', type: 'select', values: { indexdb: 'IndexedDB', storage: 'LocalStorage' }, "default": 'indexdb' }, field: { name: Lampa.Lang.translate('iptv_param_use_db') }, onChange: function () {
-      var prevFavs = Favorites.list().slice(), prevLocks = Locked.list().slice();
-      Favorites.load().then(function () {
-        prevFavs.forEach(function (f) { if (!Favorites.find(f)) Favorites.add(f)["catch"](function () {}); });
-        return Locked.load();
-      }).then(function () {
-        prevLocks.forEach(function (l) { if (!Locked.find(l)) Locked.add(l)["catch"](function () {}); });
-        document.querySelectorAll('.iptv-playlist-item').forEach(function (el) { Lampa.Utils.trigger(el, 'update'); });
-      });
-    } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_sync_backup', type: 'trigger', "default": true }, field: { name: Lampa.Lang.translate('iptv_param_sync_backup') } });
+
+    
+    
+    
+    
   }
 
   var Settings = {
@@ -7637,7 +7595,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       iptv_playlist_change_name: { ru: 'Изменить название', en: 'Change name' },
       iptv_param_view_in_main: { ru: 'Показывать каналы на главной', en: 'Show channels on main page' },
       iptv_param_filters_title: { ru: 'Фильтры и сортировка', en: 'Filters and sorting' },
-      iptv_param_only_hd: { ru: 'Только HD каналы', en: 'Only HD channels' },
+      iptv_param_only_hd: { ru: 'Только HD каналы', en: 'Only HD channels' }, iptv_param_only_rec: { ru: 'Только с архивом (REC)', en: 'Only archive (REC) channels' },
       iptv_param_channel_sort: { ru: 'Порядок каналов', en: 'Channels order' },
       iptv_param_sort_default: { ru: 'Как в плейлисте', en: 'As in playlist' },
       iptv_param_sort_alphabet: { ru: 'По алфавиту', en: 'Alphabetical' },
@@ -7696,98 +7654,6 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
   var Lang$1 = {
     init: init
   };
-  var Channel = function () {
-    function Channel(data, playlist) {
-      _classCallCheck(this, Channel);
-      this.data = data;
-      this.playlist = playlist;
-    }
-
-    _createClass(Channel, [{
-      key: "build",
-      value: function build() {
-        this.card = Lampa.Template.js('cub_iptv_channel_main_board');
-        this.icon = this.card.querySelector('.iptv-channel__ico') || {};
-        this.card.addEventListener('visible', this.visible.bind(this));
-      }
-    }, {
-      key: "image",
-      value: function image() {
-        var _this = this;
-        this.icon.onload = function () {
-          if (_this.icon && _this.icon.naturalWidth === 0) { _this.icon.onerror(); return; }
-          _this.card.classList.add('loaded');
-          if (_this.data.logo && _this.data.logo.indexOf('epg.it999') == -1) {
-            _this.card.addClass('small--icon');
-          }
-        };
-        this.icon.onerror = function () {
-          if (_this.icon) _this.icon.style.display = 'none';
-          var bEl = _this.card.querySelector('.iptv-channel__body');
-          if (!bEl || bEl.querySelector('.iptv-channel__simb')) return;
-          var simb = document.createElement('div');
-          simb.addClass('iptv-channel__simb');
-          var _dn = String((_this.data && _this.data.name) || 'TV'); simb.text(_dn.length <= 3 ? _dn.toUpperCase() : _dn.replace(/[^a-zа-я0-9]/gi, '').toUpperCase()[0] || 'TV');
-          var text = document.createElement('div');
-          text.addClass('iptv-channel__name');
-          text.text(Utils.clear(_this.data.name));
-          bEl.append(simb);
-          bEl.append(text);
-        };
-      }
-    }, {
-      key: "create",
-      value: function create() {
-        var _this2 = this;
-        this.build();
-        this.card.addEventListener('hover:focus', function () {
-          if (_this2.onFocus) _this2.onFocus(_this2.card, _this2.data);
-        });
-        this.card.addEventListener('hover:hover', function () {
-          if (_this2.onHover) _this2.onHover(_this2.card, _this2.data);
-        });
-        this.card.addEventListener('hover:enter', function () {
-          var play = {
-            title: _this2.data.name || '',
-            url: Url.prepareUrl(_this2.data.url),
-            tv: true
-          };
-          Compat.runas(Compat.field('player_iptv'));
-          Lampa.Player.play(play);
-          Lampa.Player.playlist(_this2.playlist.map(function (a) {
-            return {
-              title: a.name,
-              url: Url.prepareUrl(a.url),
-              tv: true
-            };
-          }));
-        });
-        this.image();
-      }
-
-    }, {
-      key: "visible",
-      value: function visible() {
-        if (this.data.logo) this.icon.src = this.data.logo;else this.icon.onerror();
-        if (this.onVisible) this.onVisible(this.card, this.data);
-      }
-    }, {
-      key: "destroy",
-      value: function destroy() {
-        if (this.icon) { this.icon.onerror = null; this.icon.onload = null; this.icon.src = ''; }
-        if (this.card) this.card.remove();
-        this.card = null;
-        this.icon = null;
-      }
-    }, {
-      key: "render",
-      value: function render(js) {
-        return js ? this.card : $(this.card);
-      }
-    }]);
-
-    return Channel;
-  }();
 
   var __iptvCrashPanel = null;
 
@@ -7838,18 +7704,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       version: '1.2.0',
       name: 'IPTV',
       description: '',
-      component: 'iptv',
-      onMain: function onMain(data) {
-        if (!Compat.field('iptv_view_in_main')) return { results: [] };
-        var playlist = Lampa.Arrays.clone(Compat.array('iptv_play_history_main_board')).reverse();
-        return {
-          results: playlist,
-          title: Lampa.Lang.translate('title_continue'),
-          nomore: true,
-          line_type: 'iptv',
-          cardClass: function cardClass(item) { return new Channel(item, playlist); }
-        };
-      }
+      component: 'iptv'
     };
     if (Lampa.Manifest) {
       if (Array.isArray(Lampa.Manifest.plugins)) {
@@ -7860,27 +7715,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       }
     }
 
-    if (Compat.ver() >= 300 && Lampa.ContentRows && typeof Lampa.ContentRows.add === 'function') {
-      Lampa.ContentRows.add({
-        index: 1,
-        screen: ['main'],
-        call: function call(params, screen) {
-          if (!Compat.field('iptv_view_in_main')) return;
-          var playlist = Lampa.Arrays.clone(Compat.array('iptv_play_history_main_board')).reverse();
-          return function (call) {
-            playlist.forEach(function (item) {
-              item.params = {
-                createInstance: function createInstance(item) { return new Channel(item, playlist); }
-              };
-            });
-            call({
-              results: playlist,
-              title: Lampa.Lang.translate('title_continue')
-            });
-          };
-        }
-      });
-    }
+    
 
     function add() {
       var button = $("<li class=\"menu__item selector\">\n            <div class=\"menu__ico\">\n                <svg height=\"36\" viewBox=\"0 0 38 36\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n                    <rect x=\"2\" y=\"8\" width=\"34\" height=\"21\" rx=\"3\" stroke=\"currentColor\" stroke-width=\"3\"/>\n                    <line x1=\"13.0925\" y1=\"2.34874\" x2=\"16.3487\" y2=\"6.90754\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n                    <line x1=\"1.5\" y1=\"-1.5\" x2=\"9.31665\" y2=\"-1.5\" transform=\"matrix(-0.757816 0.652468 0.652468 0.757816 26.197 2)\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n                    <line x1=\"9.5\" y1=\"34.5\" x2=\"29.5\" y2=\"34.5\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n                </svg>\n            </div>\n            <div class=\"menu__text\">".concat('IPTV', "</div>\n        </li>"));
@@ -7998,6 +7833,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     } catch (e) {}
     return false;
   }
+
   function applyStartScreen() {
     if (window._lampamaxStartApplied) return;
     window._lampamaxStartApplied = true;
@@ -8143,26 +7979,10 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     }
   }
   setTimeout(installPlayerFallbackHelper, 1500);
-  window._lampamaxSetSleep = function (mins) {
-    if (window._lmxSleepTimer) { clearInterval(window._lmxSleepTimer); window._lmxSleepTimer = null; }
-    if (!mins || mins <= 0) { if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Таймер сна выключен'); return; }
-    var endTs = Date.now() + mins * 60000, warned = false;
-    if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('💤 Таймер сна установлен на ' + mins + ' мин.');
-    window._lmxSleepTimer = setInterval(function () {
-      var left = endTs - Date.now();
-      if (left <= 30000 && left > 0 && !warned) { warned = true; if (Lampa.Noty) Lampa.Noty.show('💤 Плеер выключится через 30 секунд...'); }
-      if (left <= 0) {
-        clearInterval(window._lmxSleepTimer); window._lmxSleepTimer = null;
-        try { Lampa.Storage.set('suite_sleep_timer', '0'); } catch (e) {}
-        if (document.querySelector('.player') && Lampa.Player && typeof Lampa.Player.close === 'function') Lampa.Player.close();
-        if (Lampa.Noty) Lampa.Noty.show('💤 Таймер сна сработал');
-      }
-    }, 3000);
-  };
+  
   if (window.appready) startSmartPreloader();
   else if (Lampa.Listener && typeof Lampa.Listener.follow === 'function') Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') startSmartPreloader(); });
   else startSmartPreloader();
-
 
     (function () {
     if (window._lmxFullPatchApplied) return;
@@ -8250,14 +8070,6 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       Lampa.Utils.shortText = function (t, l) { var s = String(t || ''); return s.length > l ? s.slice(0, l) + '...' : s; };
     }
 
-    if (window.indexedDB && window.indexedDB.open) {
-      try {
-        var pr = window.indexedDB.open('_lmx_idb_probe', 1);
-        pr.onerror = function () { try { Lampa.Storage.set('iptv_use_db', 'storage'); } catch (e) {} };
-        pr.onsuccess = function (ev) { try { ev.target.result.close(); window.indexedDB.deleteDatabase('_lmx_idb_probe'); } catch (e) {} };
-      } catch (e) {}
-    }
-
     if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === 'function') {
       var origSet = Lampa.Storage.set.bind(Lampa.Storage);
       Lampa.Storage.set = function (k, v) {
@@ -8320,7 +8132,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       var origPlay = Lampa.Player.play.bind(Lampa.Player);
       Lampa.Player.play = function (d) {
         try {
-          var br = window._lmxBrokenStreams, ac = window._iptvActiveChannels;
+          var br = window._lmxBrokenStreams, ac = window._iptvActiveChannels, nowT = Date.now(); for (var bk in br) { if (nowT - br[bk] >= 600000) delete br[bk]; }
           if (d && d.url && br[d.url] && Date.now() - br[d.url] < 600000 && ac && ac._current_playing_orig && window._lmxUtils && window._lmxUtils.hasMerged(ac._current_playing_orig)) {
             var alts = ac._current_playing_orig.merged || ac._current_playing_orig._merged_fallback || [];
             var alive = alts.find(function (c) { return c && c.url && (!br[c.url] || Date.now() - br[c.url] >= 600000); });

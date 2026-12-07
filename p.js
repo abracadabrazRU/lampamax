@@ -1054,7 +1054,7 @@
       'body.mui-color-buttons .view--online svg,body.mui-color-buttons .view--onlines_v1 svg,body.mui-color-buttons .open--menu svg{color:#38bdf8 !important}',
       'body.mui-color-buttons .view--torrent svg{color:#22c55e !important}',
       'body.mui-color-buttons .view--trailer svg,.button--trailer svg{color:#f43f5e !important}',
-      'body.mui-hide-trailers .items-line--type-trailer{display:none !important}.full-start__buttons .button--trailer:not(.mui-custom-trailer)~.mui-custom-trailer,.full-start-new__buttons .button--trailer:not(.mui-custom-trailer)~.mui-custom-trailer{display:none !important}',
+      'body.mui-hide-trailers .items-line--type-trailer{display:none !important}.full-start__buttons .button--trailer:not(.mui-custom-trailer):not(.hide)~.mui-custom-trailer,.full-start-new__buttons .button--trailer:not(.mui-custom-trailer):not(.hide)~.mui-custom-trailer{display:none !important}',
       
       'body.mui-hide-ss-clock .screensaver__datetime{display:none !important}',
       '#mui-player-clock{position:fixed;z-index:51;font-size:1.45em;font-weight:600;padding:0.25em 0.65em;border-radius:0.5em;background:rgba(0,0,0,0.45);color:#fff;pointer-events:none;transition:opacity 0.25s ease}',
@@ -1203,10 +1203,11 @@
     function bindTrailerBtn(root, mv) {
       var scope = (root && root !== document) ? root : (document.querySelector('.activity--active') || document);
       var trBtn = scope.querySelector('.view--trailer:not(.mui-custom-trailer), .button--trailer:not(.mui-custom-trailer)');
-      if (!trBtn) {
+      var trHidden = trBtn && (trBtn.classList.contains('hide') || trBtn.style.display === 'none' || trBtn.offsetParent === null);
+      if (!trBtn || trHidden) {
         var btns = scope.querySelector('.full-start__buttons, .full-start-new__buttons');
         if (btns && !btns.querySelector('.mui-custom-trailer')) {
-          var customTr = $('<div class="full-start__button selector view--trailer button--trailer mui-custom-trailer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Трейлеры</span></div>');
+          var customTr = $('<div class="full-start__button selector mui-custom-trailer" title="Трейлеры" style="display:flex !important"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Трейлеры</span></div>');
           var moreBtn = btns.querySelector('.button--options');
           if (moreBtn) $(moreBtn).before(customTr); else $(btns).append(customTr);
           trBtn = customTr[0];
@@ -1259,9 +1260,13 @@
 
     if (Lampa.Listener && typeof Lampa.Listener.follow === 'function') {
       Lampa.Listener.follow('full', function (e) {
-        if (e && e.type === 'complite' && e.data && e.data.movie) {
+        if (e && (e.type === 'complite' || e.type === 'build') && e.data && e.data.movie) {
           var r = (e.object && typeof e.object.render === 'function') ? e.object.render()[0] : document;
-          bindTrailerBtn(r, e.data.movie);
+          var mv = e.data.movie;
+          bindTrailerBtn(r, mv);
+          setTimeout(function () { bindTrailerBtn(r, mv); }, 150);
+          setTimeout(function () { bindTrailerBtn(r, mv); }, 500);
+          setTimeout(function () { bindTrailerBtn(document, mv); }, 1000);
         }
       });
       Lampa.Listener.follow('activity', function (ev) {

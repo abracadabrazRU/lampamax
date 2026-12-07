@@ -49,7 +49,7 @@
         } catch (e) {}
         if (document.body) {
           document.body.classList.remove('mui-mode-lite', 'mui-mode-pro');
-          document.body.classList.add('mui-mode-' + uiMode);
+          document.body.classList.add('mui-mode-' + uiMode); window._muiForceTheme = true;
           document.body.classList.remove('iptv-design-adaptive_pro', 'iptv-design-adaptive_lite', 'iptv-design-apple', 'iptv-design-prisma', 'iptv-design-tiles', 'iptv-design-grid3', 'iptv-design-grid4', 'iptv-design-minimal', 'iptv-design-large');
           document.body.classList.add('iptv-design-' + iptvDesign);
         }
@@ -404,7 +404,8 @@
     var isTyping = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
     var isLand = isTyping ? document.body.classList.contains('mui-landscape') : (window.matchMedia ? window.matchMedia('(orientation: landscape)').matches : (window.innerWidth > window.innerHeight));
     var sig = mode + '|' + accent + '|' + (isLand ? 1 : 0) + '|' + window.innerWidth;
-    if (_lastThemeSig === sig) { colorizeVotes(); applyTweaks(); return; }
+    if (_lastThemeSig === sig && !window._muiForceTheme) { colorizeVotes(); applyTweaks(); return; }
+    window._muiForceTheme = false;
     _lastThemeSig = sig;
     document.body.classList.remove('mui-mode-lite', 'mui-mode-pro', 'mui-accent-ice', 'mui-accent-gold', 'mui-accent-emerald', 'mui-accent-rose');
     document.body.classList.add('mui-mode-' + mode);
@@ -1147,10 +1148,18 @@
       if (typeof MutationObserver !== 'undefined' && document.body) {
         var _mo = new MutationObserver(function (muts) {
           var need = false;
-          for (var i = 0; i < muts.length; i++) { if (muts[i].addedNodes && muts[i].addedNodes.length) { need = true; break; } }
+          for (var i = 0; i < muts.length; i++) {
+            var an = muts[i].addedNodes;
+            if (!an || !an.length) continue;
+            for (var j = 0; j < an.length; j++) {
+              var nd = an[j];
+              if (nd.nodeType === 1 && (nd.classList.contains('card') || nd.classList.contains('card__vote') || nd.querySelector('.card__vote'))) { need = true; break; }
+            }
+            if (need) break;
+          }
           if (!need) return;
           if (_vTimer) clearTimeout(_vTimer);
-          _vTimer = setTimeout(colorizeVotes, 120);
+          _vTimer = setTimeout(colorizeVotes, 180);
         });
         _mo.observe(document.body, { childList: true, subtree: true });
       }
@@ -1196,6 +1205,11 @@
             if (!Lampa.Lang || typeof Lampa.Lang.add !== "function") return;
             Lampa.Lang.add({
                 podbor_title: { ru: "Подборки", en: "Collections" },
+                podbor_sec_general: { ru: "Общие настройки", en: "General settings" },
+                podbor_sec_cats: { ru: "Отображение категорий", en: "Categories visibility" },
+                podbor_reload_noty: { ru: "Перезагрузите Lampa для обновления ленты на главной", en: "Reload Lampa to update main rows" },
+                podbor_clear_cache: { ru: "Очистить кэш подборок", en: "Clear collections cache" },
+                podbor_cache_cleared: { ru: "Кэш подборок очищен", en: "Collections cache cleared" },
                 podbor_sort_title: { ru: "Сортировка", en: "Sort by" },
                 podbor_sort_new: { ru: "По новизне", en: "Newest" },
                 podbor_sort_popularity: { ru: "По популярности", en: "Popularity" },
@@ -3925,6 +3939,7 @@
       this.icon_items = [];
       this._imgs = [];
       this.listener.follow('update-channel-icon', function (channel) {
+        if (channel && channel._itemEl) { _this.icon(channel._itemEl, channel); return; }
         for (var i = 0; i < _this.icon_items.length; i++) {
           var entry = _this.icon_items[i];
           if (entry.channel === channel) _this.icon(entry.item, entry.channel);
@@ -4071,6 +4086,7 @@
         item.append(icn);
 
         _this2.icon(item, element);
+        element._itemEl = item;
         _this2.icon_items.push({ item: item, channel: element, name: element.name });
         _this2._imgs.push(img);
 

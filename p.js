@@ -592,10 +592,10 @@
             if (typeof mRes === 'string') { try { mRes = JSON.parse(mRes); } catch (e) { mRes = null; } }
             var mList = ((mRes && (mRes.items || (mRes.data && mRes.data.items))) || []).filter(function (x) { return x && (x.embed_url || x.player_url || x.url); }).slice(0, 8).map(function (x) { var emb = x.embed_url || x.player_url || ''; if (emb && emb.indexOf('//') === 0) emb = 'https:' + emb; return { title: x.title || (title + ' — Трейлер'), sub: 'Mail.ru Видео', embed: emb, thumb: x.thumbnail || x.img || (movie && movie.backdrop_path ? Lampa.Api.img(movie.backdrop_path, 'w300') : '') }; });
             if (mList.length) return openSelectModal(mList);
-            if (Lampa.Search && typeof Lampa.Search.open === 'function') Lampa.Search.open({ input: queryStr }); else openEmbedFrame('https://my.mail.' + 'ru/video/search?q=' + q, 'Поиск: ' + title);
-          }, function () { if (Lampa.Search && typeof Lampa.Search.open === 'function') Lampa.Search.open({ input: queryStr }); });
-        }, function () { if (Lampa.Search && typeof Lampa.Search.open === 'function') Lampa.Search.open({ input: queryStr }); });
-      }, function () { if (Lampa.Search && typeof Lampa.Search.open === 'function') Lampa.Search.open({ input: queryStr }); });
+            openEmbedFrame('https://' + host + '/search/?query=' + q, 'RuTube: ' + title);
+          }, function () { openEmbedFrame('https://' + host + '/search/?query=' + q, 'RuTube: ' + title); });
+        }, function () { openEmbedFrame('https://' + host + '/search/?query=' + q, 'RuTube: ' + title); });
+      }, function () { openEmbedFrame('https://' + host + '/search/?query=' + q, 'RuTube: ' + title); });
     }
     var apiAlt = 'https://' + 'rutube.' + 'ru/api/search/video/?query=' + q + '&page=1&per_page=10&format=json';
     var sources = [
@@ -5705,6 +5705,29 @@
           document.addEventListener('touchstart', onRemoteInput, { capture: true, passive: false });
           document.addEventListener('click', onRemoteInput, true);
         }
+        if (!window._iptvDeskArrowInstalled) {
+          window._iptvDeskArrowInstalled = true;
+          var _arrowEnterTimer = null;
+          var onDeskArrowSwitch = function (e) {
+            var code = e && (e.keyCode || e.which || e.code);
+            if (code !== 38 && code !== 40 && code !== 33 && code !== 34) return;
+            if (!document.querySelector('.player')) return;
+            if (document.body.classList.contains('modal--open') || document.body.classList.contains('selectbox--open') || document.body.classList.contains('settings--open')) return;
+            var act = Lampa.Controller && Lampa.Controller.enabled ? Lampa.Controller.enabled() : null;
+            var cname = act && act.name ? act.name : '';
+            if (cname !== 'player_tv' && cname !== 'player_iptv' && cname !== 'player') return;
+            if (_arrowEnterTimer) clearTimeout(_arrowEnterTimer);
+            _arrowEnterTimer = setTimeout(function () {
+              var curAct = Lampa.Controller && Lampa.Controller.enabled ? Lampa.Controller.enabled() : null;
+              var curName = curAct && curAct.name ? curAct.name : '';
+              if (curName !== 'player_tv' && curName !== 'player_iptv' && curName !== 'player') return;
+              var ctrl = curAct && (curAct.controller || curAct);
+              if (ctrl && typeof ctrl.enter === 'function') ctrl.enter();
+              else if (Lampa.Keypad && Lampa.Keypad.listener) Lampa.Keypad.listener.send('keydown', { code: 13 });
+            }, 150);
+          };
+          document.addEventListener('keydown', onDeskArrowSwitch, true);
+        }
         update = false;
         var timeshift = channel.shift || 0, program = cache[channel.id || 'none'] || [];
         var noprog = document.createElement('div'); noprog.addClass('player-panel-iptv-item__prog-load'); noprog.text(Lampa.Lang.translate('iptv_noprogram'));
@@ -5975,7 +5998,6 @@
 
     var y = new n(32);
     for (v = 0; v < 32; ++v) { y[v] = 5; }
-
     var m = g(w, 9, 1),
         b = g(y, 5, 1),
         T = function T(t) {

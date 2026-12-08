@@ -118,6 +118,18 @@
     if (pk) { if (_seenP[pk]) return; _seenP[pk] = 1; }
     return _origAddP(cfg);
   }; }
+  try {
+    if (localStorage.getItem('suite_perf_mode') === null) {
+      var cores = navigator.hardwareConcurrency || 4;
+      var mem = navigator.deviceMemory || 4;
+      var isTvDev = window._lmxUtils && window._lmxUtils.isTV();
+      var autoPerf = (isTvDev && (cores <= 4 || mem <= 2)) ? 'lite' : ((!isTvDev && cores >= 8 && mem >= 4) ? 'max' : 'medium');
+      Lampa.Storage.set('suite_perf_mode', autoPerf);
+      Lampa.Storage.set('modern_ui_mode', autoPerf === 'max' ? 'pro' : 'lite');
+      Lampa.Storage.set('iptv_card_design', autoPerf === 'lite' ? 'adaptive_lite' : 'adaptive_pro');
+      Lampa.Storage.set('suite_cache_mode', autoPerf === 'max' ? 'max' : 'smart');
+    }
+  } catch (e) {}
   function initSuiteHub() {
     if (!Lampa.SettingsApi) return;
     Lampa.SettingsApi.addComponent({
@@ -173,6 +185,7 @@
           Lampa.Storage.set('modern_ui_mode', uiMode);
           Lampa.Storage.set('iptv_card_design', iptvDesign);
           Lampa.Storage.set('suite_cache_mode', cacheMode);
+          Lampa.Storage.set('modern_ui_color_votes', val !== 'lite');
         } catch (e) {}
         if (document.body) {
           document.body.classList.remove('mui-mode-lite', 'mui-mode-pro');
@@ -903,7 +916,7 @@ function LMGunzip(data){var pos=0;var parts=[];
     initSettings();
     try {
       var last = Lampa.Storage.get('iptv_guide_time', 0);
-      if (Date.now() - last > DAY && (!window.Lampa || !Lampa.Account || !Lampa.Account.logged || !Lampa.Account.logged())) setTimeout(function () { Guide.update(); }, 4000);
+      if (Date.now() - last > DAY && (!window.Lampa || !Lampa.Account || !Lampa.Account.logged || !Lampa.Account.logged())) var _pmG = String(Lampa.Storage.get('suite_perf_mode', 'lite')); setTimeout(function () { Guide.update(); }, _pmG === 'max' ? 2000 : (_pmG === 'medium' ? 6000 : 15000));
       Guide._timer = setInterval(function () { if (document.hidden) return; Guide.update(); }, 3600000);
     } catch (e) {}
   }
@@ -4998,6 +5011,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         if (Locked.find(Locked.format('channel', element))) icons.append(Lampa.Template.js('cub_iptv_icon_lock'));
       }
     }]);
+
     return Icons;
   }();
   Object.assign(Icons.prototype, {

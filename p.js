@@ -3584,7 +3584,7 @@
           var account = Compat.account();
           if (!account.token || !account.profile) return reject(Lampa.Lang.translate('account_login_failed'));
           _this2.network.timeout(20000);
-          _this2.network["native"](url, function (str) {
+          _this2.network[window.god_enabled ? "native" : "silent"](url, function (str) {
             try {
               var file;
               try {
@@ -7115,7 +7115,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     }, {
       key: "update",
       value: function update(status_elem, directUrl) {
-        var url = directUrl || Compat.field('iptv_guide_url');
+        var url = directUrl || String(Lampa.Storage.get('iptv_guide_url', '') || '').trim();
         if ((directUrl || Compat.field('iptv_guide_custom')) && url) {
           if (!window.iptv_guide_update_process) {
             Parser.listener = Lampa.Subscribe();
@@ -8037,7 +8037,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     window._lmxClearIndexedDB = function () {
       try {
         localStorage.removeItem('tmdb_img_mirror'); localStorage.removeItem('lmx_desk_player'); Object.keys(localStorage).forEach(function(k){ if(k.indexOf('iptv_sync_playlist_')===0 || k.indexOf('iptv_sync_params_')===0 || k.indexOf('iptv_playlist_params_')===0) localStorage.removeItem(k); }); window._epgChQueue = []; if (window._epgChFlushT) { clearTimeout(window._epgChFlushT); window._epgChFlushT = null; }
-        if (window.indexedDB && window.indexedDB.open) {
+        try { if (DB && DB.db && typeof DB.db.close === 'function') { DB.db.close(); DB.db = null; } } catch (ce) {} if (window.indexedDB && window.indexedDB.open) {
           var q = window.indexedDB.open('cub_iptv');
           q.onsuccess = function (ev) {
             try {

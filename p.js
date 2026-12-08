@@ -3741,7 +3741,10 @@
             playlist ? resolve(playlist) : reject(e);
           };
           if ((params && params.loading == 'lampa') || data.custom) {
-            _this5[Compat.logged() ? 'm3u' : 'm3uClient'](data.url).then(secuses)["catch"](error);
+            _this5[Compat.logged() ? 'm3u' : 'm3uClient'](data.url).then(secuses)["catch"](function (err) {
+              if (Compat.logged()) _this5.m3uClient(data.url).then(secuses)["catch"](error);
+              else error(err);
+            });
           } else {
             _this5.get('playlist/' + id, true).then(secuses)["catch"](function () {
               _this5.m3u(data.url).then(secuses)["catch"](error);
@@ -3769,14 +3772,15 @@
         var days = Compat.field('iptv_guide_custom') ? Compat.field('iptv_guide_save') : 3;
         var tvg_id = data.tvg && data.tvg.id ? data.tvg.id : data.channel_id;
         var loadCUB = function loadCUB() {
-          if (Compat.field('iptv_guide_custom') || !data.channel_id) return reject();
-          var id = data.channel_id;
+          if (Compat.field('iptv_guide_custom')) return reject();
+          var cid = data.channel_id || (data.tvg && data.tvg.id) || '';
+          if (!cid) return reject();
           _this6.network.timeout(5000);
-          _this6.network.silent(_this6.api_url + 'program/' + data.channel_id + '/' + data.time + '?full=true', function (result) {
+          _this6.network.silent(_this6.api_url + 'program/' + encodeURIComponent(cid) + '/' + data.time + '?full=true', function (result) {
             var program = result && result.program ? result.program : [];
-            DB.rewriteData('epg', id, program)["finally"](resolve.bind(resolve, program));
+            DB.rewriteData('epg', cid, program)["finally"](resolve.bind(resolve, program));
           }, function (a) {
-            if (a && a.status == 500) DB.rewriteData('epg', id, [])["finally"](resolve.bind(resolve, []));else reject();
+            if (a && a.status == 500) DB.rewriteData('epg', cid, [])["finally"](resolve.bind(resolve, []));else reject();
           });
         };
         var loadEPG = function loadEPG(id, call) {
@@ -7086,7 +7090,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     }, {
       key: "update",
       value: function update(status_elem, directUrl) {
-        var url = directUrl || Compat.field('iptv_guide_url');
+        var url = directUrl || Lampa.Storage.get('iptv_guide_url', '');
         if ((directUrl || Compat.field('iptv_guide_custom')) && url) {
           if (!window.iptv_guide_update_process) {
             Parser.listener = Lampa.Subscribe();

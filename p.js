@@ -2932,6 +2932,11 @@
         }
         var main = Dedup.pick(list, prefs, defq, tShift);
         Dedup.markMerged(main, list.slice());
+        for (var vi = 0; vi < list.length; vi++) {
+          if (!main.id && list[vi].id) main.id = list[vi].id;
+          if ((!main.tvg || !main.tvg.id) && list[vi].tvg && list[vi].tvg.id) main.tvg = list[vi].tvg;
+          if (main.id && main.tvg && main.tvg.id) break;
+        }
         if (!Utils.hasArchive(main)) {
           for (var ai = 0; ai < list.length; ai++) {
             if (Utils.hasArchive(list[ai])) {
@@ -6164,17 +6169,18 @@
         if (Favorites.find(original)) channel.icons.push(Lampa.Template.get('cub_iptv_icon_fav', {}, true));
         if (Locked.find(Locked.format('channel', original))) channel.icons.push(Lampa.Template.get('cub_iptv_icon_lock', {}, true));
         update = false;
-        if (channel.id) {
-          if (!cache[channel.id]) {
+        var pKey = channel.id || (channel.tvg && channel.tvg.id) || channel.name || '';
+        if (pKey) {
+          if (!cache[pKey]) {
             if (Object.keys(cache).length > 60) cache = { none: [] };
-            cache[channel.id] = [];
-            Api.program({ name: channel.name, channel_id: channel.id, tvg: channel.tvg, time: EPG.time(channel, timeshift) }).then(function (program) { if (cache) cache[channel.id] = program; })["finally"](function () {
+            cache[pKey] = [];
+            Api.program({ name: channel.name, channel_id: channel.id, tvg: channel.tvg, time: EPG.time(channel, timeshift) }).then(function (program) { if (cache) cache[pKey] = program; })["finally"](function () {
               if (!cache) return;
-              var prgList = cache[channel.id] || [];
+              var prgList = cache[pKey] || [];
               Lampa.Player.programReady({ channel: channel, position: EPG.position(channel, prgList, timeshift), total: prgList.length });
             });
           } else {
-            Lampa.Player.programReady({ channel: channel, position: EPG.position(channel, cache[channel.id], timeshift), total: cache[channel.id].length });
+            Lampa.Player.programReady({ channel: channel, position: EPG.position(channel, cache[pKey], timeshift), total: cache[pKey].length });
           }
         } else Lampa.Player.programReady({ channel: channel, position: 0, total: 0 });
         return channel;
@@ -7087,8 +7093,8 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     }, {
       key: "update",
       value: function update(status_elem, directUrl) {
-        var url = directUrl || Lampa.Storage.get('iptv_guide_url', '');
-        var isCustGuide = Lampa.Storage.get('iptv_guide_custom', false); if ((directUrl || isCustGuide === true || isCustGuide === 'true') && url) {
+        var url = directUrl || Compat.field('iptv_guide_url');
+        if ((directUrl || Compat.field('iptv_guide_custom')) && url) {
           if (!window.iptv_guide_update_process) {
             Parser.listener = Lampa.Subscribe();
             window.iptv_guide_update_process = Parser.listener;

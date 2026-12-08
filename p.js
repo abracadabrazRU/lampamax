@@ -1094,6 +1094,8 @@ function LMGunzip(data){var pos=0;var parts=[];
 
   function searchRutubeTrailer(movie) {
     if (window._muiRtSearching) return;
+    window._muiRtCache = window._muiRtCache || {};
+    var cacheId = (movie && (movie.id || movie.title || movie.name)) ? String(movie.id || movie.title || movie.name) : '';
     window._muiRtSearching = true;
     setTimeout(function () { window._muiRtSearching = false; }, 1200);
     var title = (movie && (movie.title || movie.name || movie.original_title || movie.original_name)) || '';
@@ -1104,9 +1106,10 @@ function LMGunzip(data){var pos=0;var parts=[];
     var apiSearch = 'https://' + host + '/api/search/video/?query=' + q + '&format=json';
     var apiAlt = 'https://' + host + '/api/search/video/?query=' + q + '&page=1&per_page=10&format=json';
 
+    if (cacheId && window._muiRtCache[cacheId]) { window._muiRtSearching = false; return openSelectModal(window._muiRtCache[cacheId]); }
     if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Поиск русского трейлера...');
 
-    function openSelectModal(trailers) {
+    function openSelectModal(trailers) { if (cacheId && trailers && trailers.length && !trailers[0].extUrl) window._muiRtCache[cacheId] = trailers;
       var curAct = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
       if (curAct && curAct.component !== 'full' && curAct.component !== 'full_start') return;
       var prevCtrl = (Lampa.Controller && Lampa.Controller.enabled) ? Lampa.Controller.enabled().name : 'content';
@@ -1690,7 +1693,7 @@ function LMGunzip(data){var pos=0;var parts=[];
       var _vTimer = null;
       if (typeof MutationObserver !== 'undefined' && document.body) {
         var _mo = new MutationObserver(function (muts) {
-          if (document.hidden || (document.body && (document.body.classList.contains('player--open') || !document.body.classList.contains('mui-color-votes')))) return;
+          if (document.hidden || (document.body && (document.body.classList.contains('player--open') || !document.body.classList.contains('mui-color-votes') || (document.body.classList.contains('mui-tv') && document.body.classList.contains('mui-mode-lite'))))) return;
           var need = false;
           for (var i = 0; i < muts.length; i++) {
             var an = muts[i].addedNodes;
@@ -3995,7 +3998,6 @@ function LMGunzip(data){var pos=0;var parts=[];
     var match = regex.exec(this);
     return match && match[1] ? match[1] : '';
   });
-
 window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0 }; };
   var _logoCache = (function () { try { var b = JSON.parse(sessionStorage.getItem('iptv_bad_logos') || '{}'); return { ok: {}, bad: b, count: Object.keys(b).length }; } catch (e) { return { ok: {}, bad: {}, count: 0 }; } })();
   var Api = function () {
@@ -4185,7 +4187,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               if (Compat.logged() && (!params._cub_try || Date.now() - params._cub_try > 60 * 60 * 1000)) {
                 var secusesText = function secusesText(result) { if (result && result.epg_url) LMXGuide.auto(result.epg_url);
                   Sync.savePlaylist(id, result);
-                  DB.rewriteData('playlist', id, result)["finally"](function () {
+                  DB.rewriteData('playlist', id, result)["finally"](function () { try { if (DB.db && DB.db.objectStoreNames.contains('playlist')) { var tx = DB.db.transaction('playlist', 'readwrite'), st = tx.objectStore('playlist'); st.getAllKeys().onsuccess = function (ev) { (ev.target.result || []).forEach(function (k) { if (k !== id && k !== 'list' && k !== 'active') st.delete(k); }); }; } } catch (ce) {}
                     if (params) { params.update_time = Date.now(); params._cub_try = Date.now(); }
                     Sync.saveParams(id, params);
                     Params.set(id, params)["finally"](resolve.bind(resolve, result));

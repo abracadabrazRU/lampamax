@@ -518,18 +518,53 @@ function LMGunzip(data){var pos=0;var parts=[];
     push(alt);
     return out;
   }
+  function offsetMap() {
+    var raw = '';
+    try { raw = Lampa.Storage.get('iptv_guide_choffsets', '') || ''; } catch (e) {}
+    var map = {};
+    String(raw).split(/[\n;]+/).forEach(function (line) {
+      var m = /^\s*([^:+=\n\r;]+?)\s*(?:[:=]|\s)\s*([+-]?\d+(?:[.,]\d+)?)\s*$/.exec(line);
+      if (m) {
+        var name = String(m[1]).toLowerCase().replace(/\s+/g, ' ').trim();
+        var hrs = parseFloat(String(m[2]).replace(',', '.'));
+        if (name && isFinite(hrs) && hrs !== 0) map[name] = Math.round(hrs * 60) * 60000;
+      }
+    });
+    return map;
+  }
+  function globalOffset() {
+    var v = 0;
+    try { v = parseInt(Lampa.Storage.get('iptv_guide_offset', '0'), 10); } catch (e) { v = 0; }
+    return isFinite(v) ? v * 3600000 : 0;
+  }
   function xmltvTime(s) {
     var m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\s*([+-])(\d{2})(\d{2}))?$/.exec(String(s || '').trim());
     if (!m) return 0;
-    var t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
     if (m[7]) {
+      var t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
       var sign = m[7] === '-' ? -1 : 1;
-      t -= sign * ((+m[8]) * 60 + (+m[9])) * 60000;
+      return t - sign * ((+m[8]) * 60 + (+m[9])) * 60000;
     }
-    return t;
+    return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
   }
   function parseXMLTV(text, winStart, winEnd) {
     var chans = {}, epg = {}, counts = {}, nameOf = {}, m;
+    var offMap = offsetMap(), gOff = globalOffset(), chanOff = {};
+    function offFor(id) {
+      if (chanOff[id] !== undefined) return chanOff[id];
+      var off = gOff, nm = nameOf[id] || '', vs = nameVariants(nm), key, k, j;
+      for (key in offMap) {
+        var kvs = nameVariants(key), matched = false;
+        for (k = 0; k < kvs.length && !matched; k++) {
+          for (j = 0; j < vs.length && !matched; j++) {
+            if (vs[j] === kvs[k] || (kvs[k].length >= 4 && vs[j].indexOf(kvs[k]) === 0)) matched = true;
+          }
+        }
+        if (matched) { off = offMap[key]; break; }
+      }
+      chanOff[id] = off;
+      return off;
+    }
     var rch = /<channel\b[^>]*\bid\s*=\s*"([^"]*)"[^>]*>([\s\S]*?)<\/channel\s*>/gi;
     while ((m = rch.exec(text))) {
       var id = m[1], inner = m[2], nm;
@@ -550,7 +585,8 @@ function LMGunzip(data){var pos=0;var parts=[];
     while ((m = rpr.exec(text))) {
       var at = m[1], body = m[2];
       var cid = attr(at, 'channel');
-      var s = xmltvTime(attr(at, 'start')), e = xmltvTime(attr(at, 'stop'));
+      var off = offFor(cid);
+      var s = xmltvTime(attr(at, 'start')) + off, e = xmltvTime(attr(at, 'stop')) + off;
       if (!s || !e || s > winEnd || e < winStart) continue;
       var key = nameOf[cid] || cleanName(cid).toLowerCase();
       if (!key) continue;
@@ -570,14 +606,13 @@ function LMGunzip(data){var pos=0;var parts=[];
     return { chans: chans, epg: epg };
   }
 
-  var Guide = { status: '', updating: false };
+  var Guide = { status: '', updating: false, _timeout: 60000 };
   function status(s) {
     Guide.status = s;
     try { Lampa.Storage.set('iptv_guide_status', s); } catch (e) {}
   }
   var DEFAULT_SOURCES = [
     'https://iptvx.one/EPG/epg_lite.xml.gz',
-    'https://iptvx.one/EPG/epg.xml.gz',
     'http://teleguide.info/download/new3/xmltv.xml.gz'
   ];
   function collectSources() {
@@ -599,31 +634,66 @@ function LMGunzip(data){var pos=0;var parts=[];
   Guide.getUrl = collectSources;
   Guide.variants = function (n) { try { return nameVariants(n); } catch (e) { return []; } };
   function download(url, ok, fail) {
-    var u = String(url);
-    if (u.indexOf('http://') === 0) u = 'https://' + u.slice(7);
-    function tryFetch(tu, okcb, failcb) {
-      if (typeof fetch === 'function') {
-        fetch(tu).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.arrayBuffer();
-        }).then(function (b) { okcb(new Uint8Array(b)); })["catch"](function (e) { failcb(e && e.message ? e.message : 'сеть'); });
-      } else {
-        try {
-          var x = new XMLHttpRequest();
-          x.open('GET', tu, true);
-          x.responseType = 'arraybuffer';
-          x.timeout = 60000;
-          x.onload = function () { okcb(new Uint8Array(x.response)); };
-          x.onerror = function () { failcb('нет доступа (CORS/сеть)'); };
-          x.ontimeout = function () { failcb('таймаут'); };
-          x.send();
-        } catch (e) { failcb('нет доступа (CORS/сеть)'); }
-      }
+    var done = false, guard = null, to = Guide._timeout || 60000;
+    function finish(fnm, arg) {
+      if (done) return;
+      done = true;
+      if (guard) { clearTimeout(guard); guard = null; }
+      fnm(arg);
     }
-    tryFetch(u, ok, function (e1) {
-      var px = 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(url);
-      tryFetch(px, ok, function (e2) { fail(e1 || e2); });
-    });
+    function arm(run) {
+      if (guard) clearTimeout(guard);
+      guard = setTimeout(function () { finish(fail, 'таймаут ' + Math.round(to / 1000) + ' сек'); }, to);
+      run();
+    }
+    function xud(tu, okcb, failcb) {
+      try {
+        var x = new XMLHttpRequest();
+        x.open('GET', tu, true);
+        if (x.overrideMimeType) x.overrideMimeType('text/plain; charset=x-user-defined');
+        x.onload = function () {
+          if (x.status && x.status !== 200) return failcb('HTTP ' + x.status);
+          var t = x.responseText || '', b = new Uint8Array(t.length);
+          for (var i = 0; i < t.length; i++) b[i] = t.charCodeAt(i) & 0xFF;
+          okcb(b);
+        };
+        x.onerror = function () { failcb('нет доступа (CORS/сеть)'); };
+        x.ontimeout = function () { failcb('таймаут'); };
+        x.send();
+      } catch (e) { failcb('нет доступа'); }
+    }
+    function xab(tu, okcb, failcb) {
+      try {
+        var x = new XMLHttpRequest();
+        x.open('GET', tu, true);
+        x.responseType = 'arraybuffer';
+        x.timeout = to;
+        x.onload = function () {
+          if (x.status && x.status !== 200) return failcb('HTTP ' + x.status);
+          okcb(new Uint8Array(x.response));
+        };
+        x.onerror = function () { failcb('нет доступа (CORS/сеть)'); };
+        x.ontimeout = function () { failcb('таймаут'); };
+        x.send();
+      } catch (e) { failcb('нет доступа'); }
+    }
+    function tryFetch(tu, okcb, failcb) {
+      if (typeof fetch !== 'function') return failcb('нет fetch');
+      fetch(tu).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.arrayBuffer();
+      }).then(function (b) { okcb(new Uint8Array(b)); })["catch"](function (e) { failcb(e && e.message ? e.message : 'сеть'); });
+    }
+    var u = String(url);
+    var ups = u.indexOf('http://') === 0 ? 'https://' + u.slice(7) : u;
+    var px = 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(url);
+    arm(function () { xud(u, ok, function (e1) {
+      arm(function () { xab(u, ok, function (e2) {
+        arm(function () { tryFetch(ups, ok, function (e3) {
+          arm(function () { xud(px, ok, function (e4) { finish(fail, e1 || e4); }); });
+        }); });
+      }); });
+    }); });
   }
   function writeData(parsed) {
     return new Promise(function (resolve) {
@@ -682,7 +752,8 @@ function LMGunzip(data){var pos=0;var parts=[];
           } catch (e) {
             attempt(idx + 1);
           }
-        }, function () {
+        }, function (err) {
+          status('Телегид: источник ' + (idx + 1) + ' недоступен (' + (err || 'ошибка сети') + ')');
           attempt(idx + 1);
         });
       }
@@ -714,6 +785,20 @@ function LMGunzip(data){var pos=0;var parts=[];
       });
       Lampa.SettingsApi.addParam({
         component: 'lmx_guide',
+        param: { name: 'iptv_guide_offset', type: 'select', 'default': '0', values: (function () {
+          var v = {};
+          for (var i = -12; i <= 12; i++) v[String(i)] = (i > 0 ? '+' : '') + i + (i === 0 ? ' (без смещения)' : ' ч');
+          return v;
+        })() },
+        field: { name: 'Смещение телегида (часы)', description: 'Сдвигает весь телегид. Ставьте, если источник публикует программу по МСК без пометки пояса, а вы в другом поясе' }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'lmx_guide',
+        param: { name: 'iptv_guide_choffsets', type: 'input', 'default': '' },
+        field: { name: 'Смещение отдельных каналов', description: 'Формат: НТВ: 2 — по строке на канал (канал: часы). Сдвигает программу только у этих каналов. После изменения нажмите «Обновить телегид сейчас»' }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'lmx_guide',
         param: { type: 'button' },
         field: { name: 'Обновить телегид сейчас', description: 'Статус загрузки виден в карточке канала' },
         onChange: function () { Guide.update(true); }
@@ -736,6 +821,7 @@ function LMGunzip(data){var pos=0;var parts=[];
   else setTimeout(initNow, 5000);
   window.LMXGuide = Guide;
 })();
+
   } catch (guideErr) { console.error('LampaMax Guide:', guideErr); } }
 
 /* === MODULE: UI === */

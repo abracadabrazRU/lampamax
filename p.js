@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.6.1';
+  var LAMPAMAX_VER = '1.6.2';
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
     if (/^script\s*error\.?$/i.test(msg) && !(ev && ev.filename)) {
@@ -1531,26 +1531,37 @@
           });
           localStorage.setItem('iptv_guide_url', '');
           localStorage.setItem('iptv_guide_plurl', '');
+          var defParams = { update: 'always', update_time: 0, loading: 'cub', _cub_try: 0 };
+          var ids = {};
           var customList = JSON.parse(localStorage.getItem('iptv_playlist_custom') || '[]');
           if (Array.isArray(customList)) {
-            customList.forEach(function (pl) {
-              if (pl && pl.id) {
-                var defParams = { update: 'none', update_time: 0, loading: 'cub', _cub_try: 0 };
-                localStorage.setItem('iptv_playlist_params_' + pl.id, JSON.stringify(defParams));
-                localStorage.setItem('iptv_sync_params_' + pl.id, JSON.stringify(defParams));
-              }
-            });
+            customList.forEach(function (pl) { if (pl && pl.id) ids[String(pl.id)] = 1; });
           }
-          if (window._lmxAssert) {
-            window._lmxAssert('CFG_WARN', localStorage.getItem('iptv_guide_url') === '', 'Reset failed: iptv_guide_url not cleared');
+          try {
+            var pb = JSON.parse(localStorage.getItem('iptv_pilot_book') || '{}');
+            if (pb && pb.playlist) ids[String(pb.playlist)] = 1;
+          } catch (ePb) {}
+          Object.keys(ids).forEach(function (pid) {
+            localStorage.setItem('iptv_playlist_params_' + pid, JSON.stringify(defParams));
+            localStorage.setItem('iptv_sync_params_' + pid, JSON.stringify(defParams));
+          });
+          try { sessionStorage.clear(); } catch (eSs) {}
+          window._iptvWarmCache = null;
+          window._iptvLogosBgRunning = false;
+          if (typeof window._lmxClearIptvMem === 'function') window._lmxClearIptvMem();
+          if (typeof window._podborClearRam === 'function') window._podborClearRam();
+          var firstId = Object.keys(ids)[0];
+          if (window._lmxAssert && firstId) {
+            var chkP = JSON.parse(localStorage.getItem('iptv_playlist_params_' + firstId) || '{}');
+            window._lmxAssert('CFG_WARN', chkP.update === 'always' && chkP.loading === 'cub', 'Reset failed: playlist params not set to always/cub');
           }
           if (typeof window._lmxLog === 'function') {
-            window._lmxLog('INFO', 'Full reset executed: IPTV loading & EPG forced to CUB');
+            window._lmxLog('INFO', 'Full reset executed: update=always, loading=cub, cache cleared');
           }
         } catch (e) {}
         if (typeof window._lmxClearIndexedDB === 'function') window._lmxClearIndexedDB();
-        if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Все настройки плагина сброшены (EPG: CUB) — перезагрузка...');
-        setTimeout(function () { location.reload(); }, 900);
+        if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Сброшено (Обновление: Всегда, CUB, кэш очищен) — перезагрузка...');
+        setTimeout(function () { location.reload(); }, 1100);
       }
     });
     Lampa.SettingsApi.addParam({
@@ -1987,7 +1998,6 @@
                   f && S(0);
                   break;
                 }
-
                 h && p(c + L), i.set(t.subarray(D, z), c), e.b = c += L, e.p = d = 8 * z, e.f = v;
                 continue;
               }
@@ -2987,7 +2997,6 @@
       field: { name: 'Стиль интерфейса', description: 'Простой работает везде; Премиум добавляет стекло и объем' },
       onChange: applyTheme
     });
-
     Lampa.SettingsApi.addParam({
       component: 'modern_ui',
       param: {
@@ -5503,7 +5512,7 @@
   function fixParams(params_data) {
     var params = params_data || {};
     if (typeof params !== 'object' || params === null || Array.isArray(params)) params = {};
-    if (typeof params.update === 'undefined') params.update = 'none';
+    if (typeof params.update === 'undefined') params.update = 'always';
     if (typeof params.update_time === 'undefined') params.update_time = Date.now();
     if (typeof params.loading === 'undefined') params.loading = 'cub';
     return params;
@@ -6998,6 +7007,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
             watch: watch == elem
           });
         });
+
         return display;
       }
     }]);

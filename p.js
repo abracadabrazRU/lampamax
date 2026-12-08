@@ -378,7 +378,294 @@
 
   } catch (modErr) { console.error('LampaMax Proxy:', modErr); } }
 
-  /* === MODULE: UI === */
+    /* === MODULE: LMX GUIDE (autonomous telehid) === */
+  if (suiteEnabled('iptv')) { try {
+/* LMX Inflate (port of puff algorithm) */
+var LMXLBASE=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+var LMXLEXT=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+var LMXDBASE=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+var LMXDEXT=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+var LMXCLORDER=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+function LMBitReader(d){this.d=d;this.pos=0;this.buf=0;this.cnt=0;}
+LMBitReader.prototype.bits=function(n){var d=this.d;while(this.cnt<n){if(this.pos>=d.length)throw new Error('LMX: unexpected end of stream');this.buf|=d[this.pos++]<<this.cnt;this.cnt+=8;}var v=this.buf&((1<<n)-1);this.buf>>>=n;this.cnt-=n;return v;};
+LMBitReader.prototype.align=function(){this.buf=0;this.cnt=0;};
+function LMXHuffBuild(len){var c=[],s=[],i;for(i=0;i<=15;i++)c[i]=0;for(i=0;i<len.length;i++)c[len[i]]++;c[0]=0;var o=[];o[0]=0;o[1]=0;for(i=1;i<15;i++)o[i+1]=o[i]+c[i];for(i=0;i<len.length;i++)if(len[i])s[o[len[i]]++]=i;return{count:c,sym:s};}
+function LMXDecodeSym(r,h){var code=0,first=0,index=0,i;for(i=1;i<=15;i++){code|=r.bits(1);var cnt=h.count[i];if(code-first<cnt)return h.sym[index+code-first];index+=cnt;first=(first+cnt)<<1;code<<=1;}throw new Error('LMX: bad huffman code');}
+var LMXFixedLit=null,LMXFixedDist=null;
+function LMXFixedHuff(){if(!LMXFixedLit){var l=[],i;for(i=0;i<144;i++)l[i]=8;for(i=144;i<256;i++)l[i]=9;for(i=256;i<280;i++)l[i]=7;for(i=280;i<288;i++)l[i]=8;LMXFixedLit=LMXHuffBuild(l);var d=[];for(i=0;i<30;i++)d[i]=5;LMXFixedDist=LMXHuffBuild(d);}return[LMXFixedLit,LMXFixedDist];}
+function LMXInflateRaw(data){var r=new LMBitReader(data);var buf=new Uint8Array(Math.max(4096,data.length*2+1024));var op=0;
+ function ensure(n){if(op+n>buf.length){var s=buf.length;while(op+n>s)s=s*2;var nb=new Uint8Array(s);nb.set(buf);buf=nb;}}
+ while(1){var last=r.bits(1);var type=r.bits(2);
+ if(type===0){r.align();if(r.pos+4>data.length)throw new Error('LMX: bad stored block');var len=data[r.pos]|(data[r.pos+1]<<8);r.pos+=4;ensure(len);for(var i=0;i<len;i++)buf[op++]=data[r.pos++];}
+ else if(type===1||type===2){var lit,dist;
+ if(type===1){var f=LMXFixedHuff();lit=f[0];dist=f[1];}
+ else{var hlit=r.bits(5)+257,hdist=r.bits(5)+1,hclen=r.bits(4)+4;var cl=[];for(var i=0;i<19;i++)cl[i]=0;for(var i=0;i<hclen;i++)cl[LMXCLORDER[i]]=r.bits(3);var ch=LMXHuffBuild(cl);var lens=new Array(hlit+hdist);var n=0;
+ while(n<hlit+hdist){var s=LMXDecodeSym(r,ch);if(s<16)lens[n++]=s;else{var rep,repv;if(s===16){rep=r.bits(2)+3;repv=lens[n-1];}else if(s===17){rep=r.bits(3)+3;repv=0;}else{rep=r.bits(7)+11;repv=0;}for(var j=0;j<rep&&n<hlit+hdist;j++)lens[n++]=repv;}}
+ lit=LMXHuffBuild(lens.slice(0,hlit));dist=LMXHuffBuild(lens.slice(hlit,hlit+hdist));}
+ while(1){var sym=LMXDecodeSym(r,lit);
+ if(sym<256){ensure(1);buf[op++]=sym;}
+ else if(sym===256)break;
+ else{var li=sym-257;if(li>=LMXLBASE.length)throw new Error('LMX: bad length code');var L=LMXLBASE[li]+r.bits(LMXLEXT[li]);var ds=LMXDecodeSym(r,dist);if(ds>=LMXDBASE.length)throw new Error('LMX: bad distance code');var D=LMXDBASE[ds]+r.bits(LMXDEXT[ds]);if(D>op)throw new Error('LMX: distance too far');ensure(L);for(var j=0;j<L;j++){buf[op]=buf[op-D];op++;}}}
+ }else throw new Error('LMX: bad block type');
+ if(last)break;}
+ var consumed=Math.ceil((r.pos*8-r.cnt)/8);return{out:buf.subarray(0,op),end:consumed};}
+function LMXInflate(u8){return LMXInflateRaw(u8).out;}
+function LMGunzip(data){var pos=0;var parts=[];
+ while(pos+2<=data.length&&data[pos]===31&&data[pos+1]===139){if(data[2]!==8)throw new Error('LMX: unknown compression');var flg=data[3];pos+=10;
+  if(flg&4){var xl=data[pos]|(data[pos+1]<<8);pos+=2+xl;}
+  if(flg&8){while(pos<data.length&&data[pos]!==0)pos++;pos++;}
+  if(flg&16){while(pos<data.length&&data[pos]!==0)pos++;pos++;}
+  if(flg&2)pos+=2;
+  var res=LMXInflateRaw(data.subarray(pos));parts.push(res.out);pos+=res.end+8;}
+ if(!parts.length)return null;var total=0,i;for(i=0;i<parts.length;i++)total+=parts[i].length;var out=new Uint8Array(total);var o=0;for(i=0;i<parts.length;i++){out.set(parts[i],o);o+=parts[i].length;}return out;}
+/* ===== LMXGuide: автономный телегид (XMLTV) для LampaMax ===== */
+(function () {
+  if (window.LMXGuide) return;
+  var DAY = 86400000;
+  var MAX_PER_CH = 500;
+  var CP1251 = 'ЂЃ‚ѓ„…†‡€‰Љ‹ЊЌЋЏђ‘’“”•–—�™љ›њќћџ ЎўЈ¤Ґ¦§Ё©Є«¬®Ї°±Ііґµ¶·ё№є»јЅѕїАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюя';
+
+  function cp1251Decode(bytes) {
+    var out = '', i, c;
+    for (i = 0; i < bytes.length; i++) {
+      c = bytes[i];
+      out += c < 128 ? String.fromCharCode(c) : (CP1251.charAt(c - 128) || '?');
+    }
+    return out;
+  }
+  function manualUtf8(b) {
+    var out = '', i = 0, c, c2, c3, c4, pt;
+    while (i < b.length) {
+      c = b[i];
+      if (c < 128) { out += String.fromCharCode(c); i++; }
+      else if ((c & 224) === 192) { c2 = b[i + 1]; if ((c2 & 192) === 128) { out += String.fromCharCode(((c & 31) << 6) | (c2 & 63)); i += 2; } else { out += '\uFFFD'; i++; } }
+      else if ((c & 240) === 224) { c2 = b[i + 1]; c3 = b[i + 2]; if ((c2 & 192) === 128 && (c3 & 192) === 128) { out += String.fromCharCode(((c & 15) << 12) | ((c2 & 63) << 6) | (c3 & 63)); i += 3; } else { out += '\uFFFD'; i++; } }
+      else if ((c & 248) === 240) { c2 = b[i + 1]; c3 = b[i + 2]; c4 = b[i + 3]; if ((c2 & 192) === 128 && (c3 & 192) === 128 && (c4 & 192) === 128) { pt = ((c & 7) << 18) | ((c2 & 63) << 12) | ((c3 & 63) << 6) | (c4 & 63); pt -= 0x10000; out += String.fromCharCode(0xD800 + (pt >> 10), 0xDC00 + (pt & 1023)); i += 4; } else { out += '\uFFFD'; i++; } }
+      else { out += '\uFFFD'; i++; }
+    }
+    return out;
+  }
+  function decodeText(bytes) {
+    var head = '', i, n = Math.min(bytes.length, 600);
+    for (i = 0; i < n; i++) head += String.fromCharCode(bytes[i]);
+    if (/encoding\s*=\s*["']windows-1251["']/i.test(head)) return cp1251Decode(bytes);
+    var utf8 = '';
+    try {
+      if (typeof TextDecoder === 'function') utf8 = new TextDecoder('utf-8').decode(bytes);
+    } catch (e) { utf8 = ''; }
+    if (!utf8) utf8 = manualUtf8(bytes);
+    var bad = 0, m = Math.min(utf8.length, 8000), j;
+    for (j = 0; j < m; j++) if (utf8.charCodeAt(j) === 0xFFFD) bad++;
+    if (bad * 40 > m) return cp1251Decode(bytes);
+    if (/encoding\s*=\s*["']windows-1251["']/i.test(utf8.slice(0, 600))) return cp1251Decode(bytes);
+    return utf8;
+  }
+  function unxml(s) {
+    s = String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
+    s = s.replace(/&#(\d+);/g, function (a, d) { return String.fromCharCode(+d); })
+         .replace(/&#x([0-9a-fA-F]+);/g, function (a, h) { return String.fromCharCode(parseInt(h, 16)); });
+    s = s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ');
+    s = s.replace(/&amp;/g, '&');
+    return s.trim();
+  }
+  function attr(s, k) {
+    var m = new RegExp('\\b' + k + '\\s*=\\s*"([^"]*)"').exec(s);
+    return m ? m[1] : '';
+  }
+  function cleanName(n) {
+    return String(n || '').replace(/\s+/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&[a-z]+;/gi, ' ').trim();
+  }
+  function aliasName(n) {
+    return cleanName(n).replace(/\s*(?:hd|sd|fhd|uhd|4k|hdtv)\s*$/i, '').trim();
+  }
+  function xmltvTime(s) {
+    var m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\s*([+-])(\d{2})(\d{2}))?$/.exec(String(s || '').trim());
+    if (!m) return 0;
+    var t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    if (m[7]) {
+      var sign = m[7] === '-' ? -1 : 1;
+      t -= sign * ((+m[8]) * 60 + (+m[9])) * 60000;
+    }
+    return t;
+  }
+  function parseXMLTV(text, winStart, winEnd) {
+    var chans = {}, epg = {}, counts = {}, nameOf = {}, m;
+    var rch = /<channel\b[^>]*\bid\s*=\s*"([^"]*)"[^>]*>([\s\S]*?)<\/channel\s*>/gi;
+    while ((m = rch.exec(text))) {
+      var id = m[1], inner = m[2], nm;
+      var rn = /<display-name\b[^>]*>([\s\S]*?)<\/display-name\s*>/gi;
+      while ((nm = rn.exec(inner))) {
+        var name = cleanName(nm[1]).toLowerCase();
+        if (name) {
+          if (!nameOf[id]) nameOf[id] = name;
+          if (!chans[name]) chans[name] = { id: id };
+          var al = aliasName(nm[1]).toLowerCase();
+          if (al && al !== name && !chans[al]) chans[al] = { id: id };
+        }
+      }
+    }
+    var rpr = /<programme\b([^>]*)>([\s\S]*?)<\/programme\s*>/gi;
+    while ((m = rpr.exec(text))) {
+      var at = m[1], body = m[2];
+      var cid = attr(at, 'channel');
+      var s = xmltvTime(attr(at, 'start')), e = xmltvTime(attr(at, 'stop'));
+      if (!s || !e || s > winEnd || e < winStart) continue;
+      var key = nameOf[cid] || cleanName(cid).toLowerCase();
+      if (!key) continue;
+      if ((counts[key] || 0) >= MAX_PER_CH) continue;
+      counts[key] = (counts[key] || 0) + 1;
+      var tt = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(body);
+      var dd = /<desc\b[^>]*>([\s\S]*?)<\/desc\s*>/i.exec(body);
+      var cat = /<category\b[^>]*>([\s\S]*?)<\/category\s*>/i.exec(body);
+      var t = unxml(tt ? tt[1] : '');
+      if (!t) continue;
+      var id2 = chans[key] ? chans[key].id : cid;
+      (epg[id2] = epg[id2] || []).push({
+        start: s, stop: e, title: t,
+        desc: unxml(dd ? dd[1] : ''), category: unxml(cat ? cat[1] : '')
+      });
+    }
+    return { chans: chans, epg: epg };
+  }
+
+  var Guide = { status: '', updating: false };
+  function status(s) {
+    Guide.status = s;
+    try { Lampa.Storage.set('iptv_guide_status', s); } catch (e) {}
+  }
+  function getGuideUrl() {
+    try {
+      var u = Lampa.Storage.get('iptv_guide_url', '');
+      if (u) return String(u).trim();
+    } catch (e) {}
+    return '';
+  }
+  Guide.getUrl = getGuideUrl;
+  function download(url, ok, fail) {
+    if (typeof fetch === 'function') {
+      fetch(url).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.arrayBuffer();
+      }).then(function (b) { ok(new Uint8Array(b)); })["catch"](fail);
+    } else {
+      try {
+        var x = new XMLHttpRequest();
+        x.open('GET', url, true);
+        x.responseType = 'arraybuffer';
+        x.timeout = 60000;
+        x.onload = function () { ok(new Uint8Array(x.response)); };
+        x.onerror = x.ontimeout = fail;
+        x.send();
+      } catch (e) { fail(e); }
+    }
+  }
+  function writeData(parsed) {
+    return new Promise(function (resolve) {
+      if (!Lampa.DB || typeof Lampa.DB.rewriteData !== 'function') return resolve(false);
+      var jobs = [], nm, pid;
+      for (nm in parsed.chans) {
+        (function (k) {
+          jobs.push(Promise.resolve(Lampa.DB.rewriteData('epg_channels', k, parsed.chans[k]))["catch"](function () {}));
+        })(nm);
+      }
+      for (pid in parsed.epg) {
+        (function (id) {
+          jobs.push(Promise.resolve(Lampa.DB.rewriteData('epg', id, parsed.epg[id]))["catch"](function () {}));
+        })(pid);
+      }
+      Promise.all(jobs).then(function () { resolve(true); }, function () { resolve(true); });
+    });
+  }
+  Guide.update = function (force) {
+    if (Guide.updating) return Promise.resolve(false);
+    var url = getGuideUrl();
+    if (!url) { status('Телегид: ссылка не указана'); return Promise.resolve(false); }
+    var last = 0;
+    try { last = Lampa.Storage.get('iptv_guide_time', 0); } catch (e) {}
+    if (!force && Date.now() - last < DAY) return Promise.resolve(false);
+    Guide.updating = true;
+    status('Телегид: загружается...');
+    return new Promise(function (resolve) {
+      download(url, function (bytes) {
+        try {
+          var text, parsed, k, np = 0;
+          if (bytes && bytes[0] === 31 && bytes[1] === 139) {
+            var out = LMGunzip(bytes);
+            if (!out) throw new Error('файл не распакован');
+            text = decodeText(out);
+          } else text = decodeText(bytes || new Uint8Array(0));
+          if (!text || text.indexOf('<tv') < 0) throw new Error('это не XMLTV-телегид');
+          parsed = parseXMLTV(text, Date.now() - 12 * 3600000, Date.now() + 5 * DAY);
+          writeData(parsed).then(function () {
+            Guide.updating = false;
+            try { Lampa.Storage.set('iptv_guide_time', Date.now()); } catch (e) {}
+            for (k in parsed.epg) np += parsed.epg[k].length;
+            status('Телегид: ' + Object.keys(parsed.chans).length + ' каналов, ' + np + ' программ');
+            try { if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(Guide.status); } catch (e) {}
+            resolve(true);
+          });
+        } catch (e) {
+          Guide.updating = false;
+          status('Ошибка телегида: ' + (e && e.message ? e.message : 'неизвестно'));
+          resolve(false);
+        }
+      }, function () {
+        Guide.updating = false;
+        status('Телегид: ошибка сети');
+        resolve(false);
+      });
+    });
+  };
+  Guide.auto = function (url) {
+    if (!url || typeof url !== 'string' || url.indexOf('http') !== 0) return;
+    var cur = '';
+    try { cur = Lampa.Storage.get('iptv_guide_url', ''); } catch (e) {}
+    if (String(url) !== cur) {
+      try { Lampa.Storage.set('iptv_guide_url', String(url)); } catch (e) {}
+      Guide.update(true);
+    }
+  };
+  function initSettings() {
+    if (!Lampa.SettingsApi || typeof Lampa.SettingsApi.addParam !== 'function' || Lampa.SettingsApi._lmxGuideDone) return;
+    Lampa.SettingsApi._lmxGuideDone = true;
+    try {
+      Lampa.SettingsApi.addComponent({
+        component: 'lmx_guide',
+        icon: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+        name: 'Телегид LampaMax'
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'lmx_guide',
+        param: { name: 'iptv_guide_url', type: 'input', 'default': '' },
+        field: { name: 'Ссылка на телегид (XMLTV)', description: 'Ссылка на .xml или .xml.gz. Если у плейлиста есть x-tvg-url, она подхватится автоматически' }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'lmx_guide',
+        param: { type: 'button' },
+        field: { name: 'Обновить телегид сейчас', description: 'Статус загрузки виден в карточке канала' },
+        onChange: function () { Guide.update(true); }
+      });
+    } catch (e) {}
+  }
+  function initNow() {
+    if (Guide._inited) return;
+    Guide._inited = true;
+    initSettings();
+    try {
+      var last = Lampa.Storage.get('iptv_guide_time', 0);
+      if (Date.now() - last > DAY) setTimeout(function () { Guide.update(); }, 6000);
+      Guide._timer = setInterval(function () { if (document.hidden) return; Guide.update(); }, 3600000);
+    } catch (e) {}
+  }
+  Guide.init = initNow;
+  if (window.appready) initNow();
+  else if (window.Lampa && Lampa.Listener && typeof Lampa.Listener.follow === 'function') Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') initNow(); });
+  else setTimeout(initNow, 5000);
+  window.LMXGuide = Guide;
+})();
+  } catch (guideErr) { console.error('LampaMax Guide:', guideErr); } }
+
+/* === MODULE: UI === */
   if (suiteEnabled('ui')) { try {
 (function () {
   'use strict';
@@ -3578,13 +3865,12 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
       }
     }, {
       key: "m3u",
-      value: function m3u(url) {
+      value: function m3u(url, text) {
         var _this2 = this;
         return new Promise(function (resolve, reject) {
           var account = Compat.account();
           if (!account.token || !account.profile) return reject(Lampa.Lang.translate('account_login_failed'));
-          _this2.network.timeout(20000);
-          _this2.network["native"](url, function (str) {
+          var upload = function upload(str) {
             try {
               var file;
               try {
@@ -3620,7 +3906,13 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               e.from_error = 'M3U Function';
               reject(e);
             }
-          }, function (e) {
+          };
+          if (typeof text === 'string' && text) {
+            upload(text);
+            return;
+          }
+          _this2.network.timeout(20000);
+          _this2.network["native"](url, upload, function (e) {
             e.from_error = 'M3U Function (Failed to download file)';
             reject(e);
           }, false, {
@@ -3718,12 +4010,28 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           if (!playlist && sync_valid) return resolve(sync_playlist);
           if (playlist && !sync_valid) Sync.savePlaylist(id, playlist);
           if (data.text) {
-            var parsed = parseM3UString(data.text);
+            var parsed = parseM3UString(data.text); if (parsed && parsed.epg_url) LMXGuide.auto(parsed.epg_url);
             if (parsed) {
               if (params) params.update_time = Date.now();
-              DB.rewriteData('playlist', id, parsed)["finally"](function () {
-                Params.set(id, params)["finally"](resolve.bind(resolve, parsed));
-              });
+              var finishText = function finishText() {
+                DB.rewriteData('playlist', id, parsed)["finally"](function () {
+                  Params.set(id, params)["finally"](resolve.bind(resolve, parsed));
+                });
+              };
+              if (Compat.logged() && (!params._cub_try || Date.now() - params._cub_try > 60 * 60 * 1000)) {
+                var secusesText = function secusesText(result) { if (result && result.epg_url) LMXGuide.auto(result.epg_url);
+                  Sync.savePlaylist(id, result);
+                  DB.rewriteData('playlist', id, result)["finally"](function () {
+                    if (params) { params.update_time = Date.now(); params._cub_try = Date.now(); }
+                    Sync.saveParams(id, params);
+                    Params.set(id, params)["finally"](resolve.bind(resolve, result));
+                  });
+                };
+                _this5.m3u(null, data.text).then(secusesText)["catch"](function () {
+                  if (params) { params._cub_try = Date.now(); Sync.saveParams(id, params); Params.set(id, params)["catch"](function () {}); }
+                  finishText();
+                });
+              } else finishText();
             } else reject('Playlist is not valid');
             return;
           }
@@ -3739,7 +4047,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
             var cubAuto = data.custom && Compat.logged() && (!params._cub_try || Date.now() - params._cub_try > 60 * 60 * 1000);
             if (!cubAuto && (params.update_time + (time[params.update] || 0) > Date.now() || params.update == 'none')) return resolve(playlist);
           }
-          var secuses = function secuses(result) {
+          var secuses = function secuses(result) { if (result && result.epg_url) LMXGuide.auto(result.epg_url);
             Sync.savePlaylist(id, result);
             DB.rewriteData('playlist', id, result)["finally"](function () {
               if (params) { params.update_time = Date.now(); params._cub_try = Date.now(); }
@@ -3754,7 +4062,8 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
             _this5.m3uClient(data.url).then(secuses)["catch"](error);
           } else if (data.custom) {
             if (Compat.logged()) {
-              _this5.m3u(data.url).then(secuses)["catch"](function () {
+              _this5.m3u(data.url).then(secuses)["catch"](function (e) {
+                if (params) { params._cub_try = Date.now(); Sync.saveParams(id, params); Params.set(id, params)["catch"](function () {}); }
                 _this5.m3uClient(data.url).then(secuses)["catch"](error);
               });
             } else {
@@ -4810,18 +5119,18 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               if (program && program.length) _this2.program(channel, program);
               else {
                 _this2.empty();
-                if (_this2.desc) { _this2.desc.html('<div style="opacity:.85;font-size:.95em;color:#38bdf8">CUB EPG: 0 передач (ID: ' + Utils.escape(String(channel.id)) + ')</div>'); _this2.desc.addClass('visible'); }
+                if (_this2.desc) { _this2.desc.html('<div style="opacity:.85;font-size:.95em;color:#38bdf8">Телегид: нет программы (ID: ' + Utils.escape(String(channel.id)) + (window.LMXGuide && LMXGuide.status ? ' \u00b7 ' + LMXGuide.status : '') + ')</div>'); _this2.desc.addClass('visible'); }
               }
             }
           })["catch"](function () {
             if (_this2.wait_for == chSig) {
               _this2.empty();
-              if (_this2.desc) { _this2.desc.html('<div style="opacity:.85;font-size:.95em;color:#f43f5e">CUB EPG ошибка (ID: ' + Utils.escape(String(channel.id)) + ')</div>'); _this2.desc.addClass('visible'); }
+              if (_this2.desc) { _this2.desc.html('<div style="opacity:.85;font-size:.95em;color:#f43f5e">Телегид: ошибка запроса (ID: ' + Utils.escape(String(channel.id)) + (window.LMXGuide && LMXGuide.status ? ' \u00b7 ' + LMXGuide.status : '') + ')</div>'); _this2.desc.addClass('visible'); }
             }
           });
         } else {
           this.empty();
-          if (this.desc) { this.desc.html('<div style="opacity:.85;font-size:.95em;color:#fbbf24">CUB EPG: нет данных о канале</div>'); this.desc.addClass('visible'); }
+          if (this.desc) { this.desc.html('<div style="opacity:.85;font-size:.95em;color:#fbbf24">' + (window.LMXGuide && LMXGuide.status ? LMXGuide.status : 'нет данных о канале') + '</div>'); this.desc.addClass('visible'); }
         }
       }
     }, {

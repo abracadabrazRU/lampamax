@@ -228,7 +228,7 @@
       var stat = {};
       var mirrors = ['imagetmdb.com/', 'nl.imagetmdb.com/', 'de.imagetmdb.com/', 'pl.imagetmdb.com/', 'tmdbimg.bylampa.'+'online/'];
 
-      if (Manifest.cub_domain) {
+      if (Account && typeof Account.hasPremium === 'function' && Account.hasPremium() && Manifest.cub_domain) {
         Arrays.insert(mirrors, 0, 'imagetmdb.' + Manifest.cub_domain + '/');
       }
 
@@ -2932,11 +2932,13 @@
         }
         var main = Dedup.pick(list, prefs, defq, tShift);
         Dedup.markMerged(main, list.slice());
+        var altIds = [];
         for (var vi = 0; vi < list.length; vi++) {
           if (!main.id && list[vi].id) main.id = list[vi].id;
           if ((!main.tvg || !main.tvg.id) && list[vi].tvg && list[vi].tvg.id) main.tvg = list[vi].tvg;
-          if (main.id && main.tvg && main.tvg.id) break;
+          if (list[vi].id && altIds.indexOf(list[vi].id) < 0) altIds.push(list[vi].id);
         }
+        main._alt_epg_ids = altIds;
         if (!Utils.hasArchive(main)) {
           for (var ai = 0; ai < list.length; ai++) {
             if (Utils.hasArchive(list[ai])) {
@@ -3357,10 +3359,7 @@
         return new Promise(function (resolve) {
           if (Utils.canUseDB()) {
             DB.getDataAnyCase('params', id).then(function (params) {
-              var fixed = fixParams(params);
-              var sp = Sync.loadParams(id);
-              if (sp && Object.keys(sp).length) Lampa.Arrays.extend(fixed, sp);
-              resolve(fixed);
+              resolve(fixParams(params));
             })["catch"](function () {
               resolve(fixParams(Lampa.Storage.get('iptv_playlist_params_' + id, '{}')));
             });
@@ -3584,7 +3583,7 @@
           var account = Compat.account();
           if (!account.token || !account.profile) return reject(Lampa.Lang.translate('account_login_failed'));
           _this2.network.timeout(20000);
-          _this2.network[window.god_enabled ? "native" : "silent"](url, function (str) {
+          _this2.network["native"](url, function (str) {
             try {
               var file;
               try {
@@ -3638,7 +3637,14 @@
       return new Promise(function (resolve) {
         DB.getDataAnyCase('playlist', 'list').then(function (cached) {
           var custom = Compat.array('iptv_playlist_custom');
-
+          if (cached && Array.isArray(cached.list) && cached.list.length) {
+            var out = Lampa.Arrays.clone(cached);
+            out.list = out.list.concat(custom);
+            resolve(out);
+            _this3.network.timeout(3000);
+            _this3.get('list').then(function (fresh) { if (fresh) DB.rewriteData('playlist', 'list', fresh); })["catch"](function () {});
+            return;
+          }
           _this3.network.timeout(3000);
           _this3.get('list').then(function (fresh) {
             if (fresh) DB.rewriteData('playlist', 'list', fresh);
@@ -3709,6 +3715,7 @@
           var sync_playlist = Sync.loadPlaylist(id);
           var sync_valid = sync_playlist && (sync_playlist.playlist ? !!sync_playlist.playlist.channels : !!(sync_playlist.channels || sync_playlist.menu));
           if (!playlist && sync_valid) return resolve(sync_playlist);
+          if (playlist && !sync_valid) Sync.savePlaylist(id, playlist);
           if (data.text) {
             var parsed = parseM3UString(data.text);
             if (parsed) {
@@ -3766,67 +3773,45 @@
     },
     program: function program(data) {
       var _this6 = this;
-      var req_key = (data.tvg && data.tvg.id ? data.tvg.id : data.channel_id) + '/' + data.time;
-      if (program_requests[req_key]) return program_requests[req_key];
-      var keys = [];
-      var push_key = function push_key(k) {
-        k = (k || '').toLowerCase().replace(/^\uFEFF/, '').replace(/["'`]/g, '').replace(/\s+/g, ' ').trim();
-        if (k && keys.indexOf(k) < 0) keys.push(k);
-      };
-      if (data.tvg && data.tvg.name) push_key(data.tvg.name);
-      push_key(data.name);
-      push_key(Utils.clearChannelName(data.name));
-      var pr = new Promise(function (resolve, reject) {
-        var days = Compat.field('iptv_guide_custom') ? Compat.field('iptv_guide_save') : 3;
-        var tvg_id = data.tvg && data.tvg.id ? String(data.tvg.id).trim() : data.channel_id;
-        var loadCUB = function loadCUB() {
-          var cid = data.channel_id || tvg_id;
-          var id = Compat.field('iptv_guide_custom') ? tvg_id : cid;
-          _this6.network.timeout(5000);
-          if (!cid) return reject(); _this6.network.silent(_this6.api_url + 'program/' + encodeURIComponent(cid) + '/' + data.time + '?full=true', function (result) {
-            var program = result && result.program ? result.program : [];
-            DB.rewriteData('epg', id, program)["finally"](resolve.bind(resolve, program));
-          }, function (a) {
-            if (a && a.status == 500) DB.rewriteData('epg', id, [])["finally"](resolve.bind(resolve, []));else reject();
-          });
-        };
-        var loadEPG = function loadEPG(id, call) {
-          DB.getDataAnyCase('epg', id, 60 * 24 * days).then(function (epg) {
-            if (epg) resolve(epg);else call();
-          }, function () {
-            call();
-          });
-        };
-        var searchByKeys = function (onDone) {
-          if (!keys.length) return onDone();
-          var tryKey = function (i) {
-            if (i >= keys.length) return onDone();
-            DB.getDataAnyCase('epg_channels', keys[i]).then(function (gu) {
-              if (gu) loadEPG(gu.id, function () { tryKey(i + 1); }); else tryKey(i + 1);
-            }, function () { tryKey(i + 1); });
-          };
-          tryKey(0);
-        };
-        if (!Compat.field('iptv_guide_custom')) {
-          if (data.channel_id) {
-            loadEPG(data.channel_id, function () {
-              loadCUB();
-            });
-          } else if (tvg_id) {
-            loadEPG(tvg_id, function () { loadCUB(); });
-          } else {
-            searchByKeys(reject);
+      return new Promise(function (resolve, reject) {
+        var ids = [];
+        if (data.channel_id) ids.push(data.channel_id);
+        if (Array.isArray(data.alt_ids)) {
+          for (var i = 0; i < data.alt_ids.length; i++) {
+            if (data.alt_ids[i] && ids.indexOf(data.alt_ids[i]) < 0) ids.push(data.alt_ids[i]);
           }
-        } else {
-          if (tvg_id) loadEPG(tvg_id, function () { searchByKeys(reject); });
-          else searchByKeys(reject);
         }
+        if (!ids.length) return reject();
+
+        var tryLoad = function tryLoad(idx) {
+          if (idx >= ids.length) return reject();
+          var cid = ids[idx];
+          var loadCUB = function loadCUB() {
+            _this6.network.timeout(5000);
+            _this6.network.silent(_this6.api_url + 'program/' + cid + '/' + data.time + '?full=true', function (result) {
+              var prog = result && result.program ? result.program : [];
+              if (prog.length) {
+                DB.rewriteData('epg', cid, prog)["finally"](resolve.bind(resolve, prog));
+              } else if (idx + 1 < ids.length) {
+                tryLoad(idx + 1);
+              } else if (idx + 1 < ids.length) {
+                tryLoad(idx + 1);
+              } else {
+                resolve([]);
+              }
+            }, function () {
+              if (idx + 1 < ids.length) tryLoad(idx + 1);
+              else resolve([]);
+            });
+          };
+          DB.getDataAnyCase('epg', cid, 60 * 24 * 3).then(function (epg) {
+            if (epg && epg.length) resolve(epg);
+            else loadCUB();
+          }, loadCUB);
+        };
+
+        tryLoad(0);
       });
-      program_requests[req_key] = pr;
-      pr["catch"](function () {})["finally"](function () {
-        delete program_requests[req_key];
-      });
-      return pr;
     }
   });
 
@@ -4688,13 +4673,10 @@
             time = date.getTime() + this.time_offset,
             ofst = parseInt((localStorage.getItem('time_offset') == null ? 'n0' : localStorage.getItem('time_offset')).replace('n', ''), 10);
         date = new Date(time + ofst * 1000 * 60 * 60);
-        var hasExactTvg = channel.tvg && channel.tvg.id && /[+-]\d/.test(String(channel.tvg.id));
-        if (!hasExactTvg) {
-          var offset = channel.name.match(/(?:^|\s|\()([+-]\d{1,2})(?=\)|\s|$|\s+(?:hd|fhd|uhd|4k|sd|orig))/i);
-          if (offset) {
-            var hrs = parseInt(offset[1], 10);
-            if (hrs >= -12 && hrs <= 14) date = new Date(date.getTime() + hrs * 3600000);
-          }
+        var offset = channel.name.match(/(?:^|\s|\()([+-]\d{1,2})(?=\)|\s|$|\s+(?:hd|fhd|uhd|4k|sd|orig))/i);
+        if (offset) {
+          var hrs = parseInt(offset[1], 10);
+          if (hrs >= -12 && hrs <= 14) date = new Date(date.getTime() + hrs * 3600000);
         }
         var result = date.getTime();
         result -= timeshift;
@@ -4793,11 +4775,12 @@
         var chSig = (channel.url || '') + '|' + (channel.id || '') + '|' + channel.name; this.wait_for = chSig;
         if (this._epgDebounce) clearTimeout(this._epgDebounce);
 
-        if (channel.id || (channel.tvg && channel.tvg.id) || Compat.field('iptv_guide_custom')) {
+        if (channel.id) {
           this.progm.text(Lampa.Lang.translate('loading') + '...');
           Api.program({
             name: channel.name,
             channel_id: channel.id,
+            alt_ids: channel._alt_epg_ids || [],
             time: EPG.time(channel),
             tvg: channel.tvg
           }).then(function (program) {
@@ -6174,18 +6157,17 @@
         if (Favorites.find(original)) channel.icons.push(Lampa.Template.get('cub_iptv_icon_fav', {}, true));
         if (Locked.find(Locked.format('channel', original))) channel.icons.push(Lampa.Template.get('cub_iptv_icon_lock', {}, true));
         update = false;
-        var pKey = channel.id || (channel.tvg && channel.tvg.id) || channel.name || '';
-        if (pKey) {
-          if (!cache[pKey]) {
+        if (channel.id) {
+          if (!cache[channel.id]) {
             if (Object.keys(cache).length > 60) cache = { none: [] };
-            cache[pKey] = [];
-            Api.program({ name: channel.name, channel_id: channel.id || (channel.tvg && channel.tvg.id), tvg: channel.tvg, time: EPG.time(channel, timeshift) }).then(function (program) { if (cache) cache[pKey] = program; })["finally"](function () {
+            cache[channel.id] = [];
+            Api.program({ name: channel.name, channel_id: channel.id, alt_ids: (channel.original && channel.original._alt_epg_ids) || channel._alt_epg_ids || [], tvg: channel.tvg, time: EPG.time(channel, timeshift) }).then(function (program) { if (cache) cache[channel.id] = program; })["finally"](function () {
               if (!cache) return;
-              var prgList = cache[pKey] || [];
+              var prgList = cache[channel.id] || [];
               Lampa.Player.programReady({ channel: channel, position: EPG.position(channel, prgList, timeshift), total: prgList.length });
             });
           } else {
-            Lampa.Player.programReady({ channel: channel, position: EPG.position(channel, cache[pKey], timeshift), total: cache[pKey].length });
+            Lampa.Player.programReady({ channel: channel, position: EPG.position(channel, cache[channel.id], timeshift), total: cache[channel.id].length });
           }
         } else Lampa.Player.programReady({ channel: channel, position: 0, total: 0 });
         return channel;
@@ -6194,7 +6176,7 @@
         _this2.hud = new HUD(channel);
         _this2.hud.listener.follow('close', function () { _this2.hud = _this2.hud.destroy(); Lampa.Controller.toggle('player_tv'); });
         _this2.hud.listener.follow('get_program_endless', function () {
-          var endless = _this2.details.playlist(channel, cache[channel.id || (channel.tvg && channel.tvg.id) || channel.name || 'none'] || [], { onPlay: function (param) { Lampa.Player.close(); _this2.playArchive(param); } });
+          var endless = _this2.details.playlist(channel, cache[channel.id || 'none'] || [], { onPlay: function (param) { Lampa.Player.close(); _this2.playArchive(param); } });
           _this2.hud.listener.send('set_program_endless', { endless: endless });
         });
         _this2.hud.listener.follow('action-favorite', function (orig) { Compat.redrawIPTV(); _this2.inner_listener.send('update-favorites'); _this2.inner_listener.send('update-channel-icon', orig); });
@@ -6202,7 +6184,7 @@
         _this2.hud.create();
       };
       data.onPlaylistProgram = function (channel) {
-        var program = cache[channel.id || (channel.tvg && channel.tvg.id) || channel.name || 'none'] || [];
+        var program = cache[channel.id || 'none'] || [];
         if (!program.length) return;
         var html = document.createElement('div'); html.style.lineHeight = '1.4';
         Lampa.Modal.open({ title: '', size: 'medium', html: $(html) });
@@ -6338,7 +6320,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
           document.addEventListener('keydown', onDeskArrowSwitch, true);
         }
         update = false;
-        var timeshift = channel.shift || 0, program = cache[channel.id || (channel.tvg && channel.tvg.id) || channel.name || 'none'] || [];
+        var timeshift = channel.shift || 0, program = cache[channel.id || 'none'] || [];
         var noprog = document.createElement('div'); noprog.addClass('player-panel-iptv-item__prog-load'); noprog.text(Lampa.Lang.translate('iptv_noprogram'));
         container[0].empty().append(noprog);
         if (program.length) {
@@ -6354,7 +6336,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
               var div = document.createElement('div'); div.style.width = EPG.timeline(channel, prog, timeshift) + '%'; timeline.append(div);
               update = function () {
                 var percent = EPG.timeline(channel, prog, timeshift); div.style.width = percent + '%';
-                var _pk = channel.id || (channel.tvg && channel.tvg.id) || channel.name; if (percent >= 100 && cache && cache[_pk]) { var next = EPG.position(channel, program, timeshift); if (start !== next) Lampa.Player.programReady({ channel: channel, position: next, total: cache[_pk].length }); }
+                if (percent >= 100 && cache && cache[channel.id]) { var next = EPG.position(channel, program, timeshift); if (start !== next) Lampa.Player.programReady({ channel: channel, position: next, total: cache[channel.id].length }); }
               };
               item.append(timeline);
             }
@@ -6541,687 +6523,6 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       html.remove();
     };
   }
-  var UnpackStream = function () {
-    var t = {},
-        n = Uint8Array,
-        i = Uint16Array,
-        e = Uint32Array,
-        r = new n(0),
-        a = new n([0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0, 0, 0, 0]),
-        s = new n([0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 0, 0]),
-        o = new n([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]),
-        h = function h(t, n) {
-      for (var r = new i(31), a = 0; a < 31; ++a) {
-        r[a] = n += 1 << t[a - 1];
-      }
-      for (var s = new e(r[30]), o = 1; o < 30; ++o) {
-        for (var h = r[o]; h < r[o + 1]; ++h) {
-          s[h] = h - r[o] << 5 | o;
-        }
-      }
-      return [r, s];
-    },
-        f = h(a, 2),
-        l = f[0],
-        p = f[1];
-
-    l[28] = 258, p[258] = 28;
-    var v,
-        u = h(s, 0)[0],
-        d = new i(32768);
-
-    for (v = 0; v < 32768; ++v) {
-      var c = (43690 & v) >>> 1 | (21845 & v) << 1;
-      c = (61680 & (c = (52428 & c) >>> 2 | (13107 & c) << 2)) >>> 4 | (3855 & c) << 4, d[v] = ((65280 & c) >>> 8 | (255 & c) << 8) >>> 1;
-    }
-
-    var g = function g(t, n, e) {
-      for (var r = t.length, a = 0, s = new i(n); a < r; ++a) {
-        t[a] && ++s[t[a] - 1];
-      }
-      var o, h = new i(n);
-      for (a = 0; a < n; ++a) {
-        h[a] = h[a - 1] + s[a - 1] << 1;
-      }
-      if (e) {
-        o = new i(1 << n);
-        var f = 15 - n;
-        for (a = 0; a < r; ++a) {
-          if (t[a]) for (var l = a << 4 | t[a], p = n - t[a], v = h[t[a] - 1]++ << p, u = v | (1 << p) - 1; v <= u; ++v) {
-            o[d[v] >>> f] = l;
-          }
-        }
-      } else for (o = new i(r), a = 0; a < r; ++a) {
-        t[a] && (o[a] = d[h[t[a] - 1]++] >>> 15 - t[a]);
-      }
-      return o;
-    },
-        w = new n(288);
-
-    for (v = 0; v < 144; ++v) { w[v] = 8; }
-    for (v = 144; v < 256; ++v) { w[v] = 9; }
-    for (v = 256; v < 280; ++v) { w[v] = 7; }
-    for (v = 280; v < 288; ++v) { w[v] = 8; }
-
-    var y = new n(32);
-    for (v = 0; v < 32; ++v) { y[v] = 5; }
-
-    var m = g(w, 9, 1),
-        b = g(y, 5, 1),
-        T = function T(t) {
-      for (var n = t[0], i = 1; i < t.length; ++i) {
-        t[i] > n && (n = t[i]);
-      }
-      return n;
-    },
-        E = function E(t, n, i) {
-      var e = n / 8 | 0;
-      return (t[e] | t[e + 1] << 8) >> (7 & n) & i;
-    },
-        k = function k(t, n) {
-      var i = n / 8 | 0;
-      return (t[i] | t[i + 1] << 8 | t[i + 2] << 16) >> (7 & n);
-    },
-        C = function C(t, r, a) {
-      (null == r || r < 0) && (r = 0), (null == a || a > t.length) && (a = t.length);
-      var s = new (2 === t.BYTES_PER_ELEMENT ? i : 4 === t.BYTES_PER_ELEMENT ? e : n)(a - r);
-      return s.set(t.subarray(r, a)), s;
-    };
-
-    t.FlateErrorCode = {
-      UnexpectedEOF: 0, InvalidBlockType: 1, InvalidLengthLiteral: 2, InvalidDistance: 3,
-      StreamFinished: 4, NoStreamHandler: 5, InvalidHeader: 6, NoCallback: 7,
-      InvalidUTF8: 8, ExtraFieldTooLong: 9, InvalidDate: 10, FilenameTooLong: 11,
-      StreamFinishing: 12, InvalidZipData: 13, UnknownCompressionMethod: 14
-    };
-
-    var F = ["unexpected EOF", "invalid block type", "invalid length/literal", "invalid distance", "stream finished", "no stream handler", "invalid header", "no callback", "invalid UTF-8 data", "extra field too long", "date not in range 1980-2099", "filename too long", "stream finishing", "invalid zip data", "determined by unknown compression method"],
-        S = function S(t, n, i) {
-      var e = new Error(n || F[t]);
-      if (e.code = t, !i) throw e;
-      return e;
-    },
-        x = function () {
-      function t(t) {
-        this.s = {}, this.p = new n(0), this.ondata = t;
-      }
-      return t.prototype.e = function (t) {
-        this.ondata || S(5), this.d && S(4);
-        var i = this.p.length,
-            e = new n(i + t.length);
-        e.set(this.p), e.set(t, i), this.p = e;
-      }, t.prototype.c = function (t) {
-        this.d = this.s.i = t || !1;
-        var i = this.s.b,
-            e = function (t, i, e) {
-          var r = t.length;
-          if (!r || e && e.f && !e.l) return i || new n(0);
-          var h = !i || e,
-              f = !e || e.i;
-          e || (e = {}), i || (i = new n(3 * r));
-          var p = function p(t) {
-            var e = i.length;
-            if (t > e) {
-              var r = new n(Math.max(2 * e, t));
-              r.set(i), i = r;
-            }
-          },
-              v = e.f || 0,
-              d = e.p || 0,
-              c = e.b || 0,
-              w = e.l,
-              y = e.d,
-              F = e.m,
-              x = e.n,
-              I = 8 * r;
-          do {
-            if (!w) {
-              v = E(t, d, 1);
-              var U = E(t, d + 1, 3);
-              if (d += 3, !U) {
-                var D = 4 + ((d + 7) / 8 | 0),
-                    L = t[D - 4] | t[D - 3] << 8,
-                    z = D + L;
-                if (z > r) {
-                  f && S(0);
-                  break;
-                }
-                h && p(c + L), i.set(t.subarray(D, z), c), e.b = c += L, e.p = d = 8 * z, e.f = v;
-                continue;
-              }
-              if (1 === U) w = m, y = b, F = 9, x = 5;else if (2 === U) {
-                var B = E(t, d, 31) + 257,
-                    M = E(t, d + 10, 15) + 4,
-                    N = B + E(t, d + 5, 31) + 1;
-                d += 14;
-                var _,
-                    A = new n(N),
-                    G = new n(19);
-                for (_ = 0; _ < M; ++_) {
-                  G[o[_]] = E(t, d + 3 * _, 7);
-                }
-                d += 3 * M;
-                var H = T(G),
-                    O = (1 << H) - 1,
-                    P = g(G, H, 1);
-                for (_ = 0; _ < N;) {
-                  var R = P[E(t, d, O)];
-                  d += 15 & R;
-                  var Y = R >>> 4;
-                  if (Y < 16) A[_++] = Y;else {
-                    var Z = 0,
-                        j = 0;
-                    for (16 === Y ? (j = 3 + E(t, d, 3), d += 2, Z = A[_ - 1]) : 17 === Y ? (j = 3 + E(t, d, 7), d += 3) : 18 === Y && (j = 11 + E(t, d, 127), d += 7); j--;) {
-                      A[_++] = Z;
-                    }
-                  }
-                }
-                var q = A.subarray(0, B),
-                    J = A.subarray(B);
-                F = T(q), x = T(J), w = g(q, F, 1), y = g(J, x, 1);
-              } else S(1);
-              if (d > I) {
-                f && S(0);
-                break;
-              }
-            }
-            h && p(c + 131072);
-            for (var K = (1 << F) - 1, Q = (1 << x) - 1, V = d;; V = d) {
-              var W = w[k(t, d) & K],
-                  X = W >>> 4;
-              if ((d += 15 & W) > I) {
-                f && S(0);
-                break;
-              }
-              if (W || S(2), X < 256) i[c++] = X;else {
-                if (256 === X) {
-                  V = d, w = null;
-                  break;
-                }
-                var $ = X - 254;
-                if (X > 264) {
-                  var tt = X - 257,
-                      nt = a[tt];
-                  $ = E(t, d, (1 << nt) - 1) + l[tt], d += nt;
-                }
-                var it = y[k(t, d) & Q],
-                    et = it >>> 4;
-                it || S(3), d += 15 & it;
-                var rt = u[et];
-                if (et > 3) {
-                  var at = s[et];
-                  rt += k(t, d) & (1 << at) - 1, d += at;
-                }
-                if (d > I) {
-                  f && S(0);
-                  break;
-                }
-                h && p(c + 131072);
-                for (var st = c + $; c < st; c += 4) {
-                  i[c] = i[c - rt], i[c + 1] = i[c + 1 - rt], i[c + 2] = i[c + 2 - rt], i[c + 3] = i[c + 3 - rt];
-                }
-                c = st;
-              }
-            }
-            e.l = w, e.p = V, e.b = c, e.f = v, w && (v = 1, e.m = F, e.d = y, e.n = x);
-          } while (!v);
-          return c === i.length ? i : C(i, 0, c);
-        }(this.p, this.o, this.s);
-        this.ondata(C(e, i, this.s.b), this.d), this.o = C(e, this.s.b - 32768), this.s.b = this.o.length, this.p = C(this.p, this.s.p / 8 | 0), this.s.p &= 7;
-      }, t.prototype.push = function (t, n) {
-        this.e(t), this.c(n);
-      }, t;
-    }();
-    t.Inflate = x;
-
-    var I = function () {
-      function t(t) {
-        this.ondata = t;
-      }
-      return t.prototype.push = function (t, n) {
-        this.ondata(t, n);
-      }, t;
-    }();
-
-    t.TextBytes = I;
-
-    var U = function () {
-      function t(t) {
-        this.v = 1, x.call(this, t);
-      }
-      return t.prototype.push = function (t, n) {
-        if (x.prototype.e.call(this, t), this.v) {
-          var i = this.p.length > 3 ? function (t) {
-            31 === t[0] && 139 === t[1] && 8 === t[2] || S(6, "invalid gzip data");
-            var n = t[3], i = 10;
-            4 & n && (i += t[10] | 2 + (t[11] << 8));
-            for (var e = (n >> 3 & 1) + (n >> 4 & 1); e > 0;) { e -= !t[i++]; }
-            return i + (2 & n);
-          }(this.p) : 4;
-          if (i >= this.p.length && !n) return;
-          this.p = this.p.subarray(i), this.v = 0;
-        }
-        n && (this.p.length < 8 && S(6, "invalid gzip data"), this.p = this.p.subarray(0, -8)), x.prototype.c.call(this, n);
-      }, t;
-    }();
-
-    t.Gunzip = U, t.Decompress = function () {
-      function t(t) {
-        this.G = U, this.I = x, this.T = I, this.ondata = t;
-      }
-      return t.prototype.push = function (t, i) {
-        if (this.ondata || S(5), this.s) this.s.push(t, i);else {
-          if (this.p && this.p.length) {
-            var e = new n(this.p.length + t.length);
-            e.set(this.p), e.set(t, this.p.length);
-            this.p = e;
-          } else this.p = t;
-
-          if (this.p.length > 2) {
-            var r = this,
-                a = function a() {
-              r.ondata.apply(r, arguments);
-            };
-            this.s = 31 === this.p[0] && 139 === this.p[1] && 8 === this.p[2] ? new this.G(a) : new this.T(a), this.s.push(this.p, i), this.p = null;
-          }
-        }
-      }, t;
-    }();
-    var D = "undefined" != typeof TextDecoder && new TextDecoder(),
-        L = 0;
-
-    try {
-      D.decode(r, { stream: !0 }), L = 1;
-    } catch (t) {}
-
-    return t.DecodeUTF8 = function () {
-      function t(t) {
-        this.ondata = t, L ? this.t = new TextDecoder() : this.p = r;
-      }
-      return t.prototype.push = function (t, i) {
-        if (this.ondata || S(5), i = !!i, this.t) return this.ondata(this.t.decode(t, { stream: !0 }), i), void (i && (this.t.decode().length && S(8), this.t = null));
-        this.p || S(4);
-        var e = new n(this.p.length + t.length);
-        e.set(this.p), e.set(t, this.p.length);
-        var r = function (t) {
-          for (var n = "", i = 0;;) {
-            var e = t[i++], r = (e > 127) + (e > 223) + (e > 239);
-            if (i + r > t.length) return [n, C(t, i - 1)];
-            r ? 3 === r ? (e = ((15 & e) << 18 | (63 & t[i++]) << 12 | (63 & t[i++]) << 6 | 63 & t[i++]) - 65536, n += String.fromCharCode(55296 | e >> 10, 56320 | 1023 & e)) : n += 1 & r ? String.fromCharCode((31 & e) << 6 | 63 & t[i++]) : String.fromCharCode((15 & e) << 12 | (63 & t[i++]) << 6 | 63 & t[i++]) : n += String.fromCharCode(e);
-          }
-        }(e),
-            a = r[0],
-            s = r[1];
-        i ? (s.length && (a += '?'), this.p = null) : this.p = s, this.ondata(a, i);
-      }, t;
-    }(), t;
-  }();
-  var cur_time = 0;
-  var channel = {};
-  var maxChunkSize = 4 * 1024;
-  var string_data = '';
-  var percent = -1;
-  var this_res = null;
-  var load_end = false;
-  var chunk_parse = false;
-  var dcmpStrm = function dcmpStrm() {};
-  var cur_pos = 0;
-  var content_length = 0;
-  var listener = Lampa.Subscribe();
-
-  function nextChunk() {
-    if (chunk_parse || this_res === null) return;
-    chunk_parse = true;
-    var len = this_res.responseText.length;
-    var maxPos = Math.min(cur_pos + maxChunkSize, len);
-
-    if (maxPos > cur_pos) {
-      var finish = load_end && maxPos === len;
-      try {
-        dcmpStrm.push(str2ab(this_res.responseText.substring(cur_pos, maxPos)), finish);
-      } catch (gzErr) {
-        parseFinish();
-        listener.send('error', { text: (gzErr && gzErr.message) || 'Bad EPG archive' });
-        return;
-      }
-      cur_pos = maxPos;
-      percent = content_length ? cur_pos * 100 / content_length : load_end ? cur_pos * 100 / len : -1;
-      listener.send('percent', { percent: percent });
-
-      if (finish) {
-        parseFinish();
-        listener.send('end', {
-          time: unixtime() - cur_time,
-          channel: channel
-        });
-        channel = {};
-      }
-    }
-
-    chunk_parse = false;
-    requestFrame();
-  }
-
-  function parseChannel(attr, string) {
-    if (!attr['id']) return;
-    string = string.replace(/\n/g, '');
-    var names = [];
-    var m_name = string.match(/<display-name[^>]+>(.*?)</g);
-    var m_icon = string.match(/<icon src="(.*?)"/);
-    if (m_name) {
-      names = m_name.map(function (n) {
-        return n.slice(0, -1).split('>')[1];
-      });
-    }
-    channel[attr.id] = {
-      id: attr.id,
-      names: names,
-      icon: m_icon ? m_icon[1] : '',
-      program: []
-    };
-    listener.send('channel', { channel: channel[attr.id] });
-  }
-
-  function parseProgramme(attr, string) {
-    if (!attr['channel'] || !attr['start'] || !attr['stop'] || !channel[attr.channel]) return;
-    var start = parseDate(attr.start);
-    var stop = parseDate(attr.stop);
-    if (isNaN(start) || isNaN(stop)) return;
-    string = string.replace(/\n/g, '');
-    var m_title = string.match(/<title\s+lang="ru">(.*?)</);
-    var m_category = string.match(/<category\s+lang="ru">(.*?)</);
-    var m_desc = string.match(/<desc\s+lang="ru">(.*?)</);
-    var m_icon = string.match(/<icon src="(.*?)"/);
-    if (!m_title) m_title = string.match(/<title(?:\s[^>]*)?>(.*?)</);
-    if (!m_category) m_category = string.match(/<category(?:\s[^>]*)?>(.*?)</);
-    if (!m_desc) m_desc = string.match(/<desc(?:\s[^>]*)?>(.*?)</);
-    var prog = {
-      start: start * 1000,
-      stop: stop * 1000,
-      title: m_title ? m_title[1] : '',
-      category: m_category ? m_category[1] : '',
-      desc: m_desc ? m_desc[1] : '',
-      icon: m_icon ? m_icon[1] : ''
-    };
-    listener.send('program', {
-      program: prog,
-      id: attr.channel,
-      channel: channel[attr.channel]
-    });
-  }
-
-  function parseDate(s) {
-    var m = s.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{2})(\d{2})$/);
-    if (m) return Date.parse(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6] + m[7] + ':' + m[8]) / 1000;
-    m = s.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/);
-    if (m) return Date.parse(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6]) / 1000;
-    return NaN;
-  }
-
-  function parseParams(s) {
-    var o = {}, m, mm;
-    if (!!(m = s.match(/([^\s=]+)=((["'])(.*?)\3|\S+)/g))) {
-      for (var i = 0; i < m.length; i++) {
-        if (!!(mm = m[i].match(/([^\s=]+)=((["'])(.*?)\3|\S+)/))) {
-          o[mm[1].toLowerCase()] = mm[4] || mm[2];
-        }
-      }
-    }
-    return o;
-  }
-
-  function unixtime() { return Math.floor(new Date().getTime() / 1000); }
-
-  function str2ab(str) {
-    var buf = new ArrayBuffer(str.length),
-        bufView = new Uint8Array(buf),
-        i = 0;
-    for (; i < str.length; i++) {
-      bufView[i] = str.charCodeAt(i) & 0xff;
-    }
-    return bufView;
-  }
-
-  function parseFinish() {
-    string_data = '';
-    percent = -1;
-    this_res = null;
-    load_end = false;
-    chunk_parse = false;
-    dcmpStrm = function dcmpStrm() {};
-    cur_pos = 0;
-    content_length = 0;
-  }
-
-  function requestFrame() {
-    requestAnimationFrame(nextChunk);
-  }
-  function parseStart(url) {
-    parseFinish();
-    channel = {};
-    var chOrProgRegExp;
-
-    try {
-      chOrProgRegExp = new RegExp('\\s*<(programme|channel)(\\s+([^>]+)?)?>(.*?)<\\/\\1\\s*>\\s*', 'gs');
-    } catch (e) {
-      chOrProgRegExp = new RegExp('\\s*<(programme|channel)(\\s+([^>]+)?)?>((.|\\n)*?)<\\/\\1\\s*>\\s*', 'g');
-    }
-
-    cur_time = unixtime();
-    listener.send('start');
-    var xhr = new XMLHttpRequest();
-    var utfDecode = new UnpackStream.DecodeUTF8(function (data, _final) {
-      string_data += data;
-      var lenStart = string_data.length;
-      string_data = string_data.replace(chOrProgRegExp, function (match, p1, p2, p3, p4) {
-        if (p1 === 'channel') parseChannel(parseParams(p3), p4);else parseProgramme(parseParams(p3), p4);
-        return '';
-      });
-
-      if (lenStart === string_data.length && lenStart > 204800) {
-        var text = 'Bad xml.gz file';
-        if (!load_end) xhr.abort();
-        parseFinish();
-        listener.send('error', { text: text });
-      }
-    });
-    dcmpStrm = new UnpackStream.Decompress(function (chunk, _final2) {
-      utfDecode.push(chunk, _final2);
-    });
-    var reqUrl = url, triedHttps = false, triedProxy = false;
-    if (window.location && window.location.protocol === 'https:' && reqUrl.indexOf('http://') === 0) {
-      triedHttps = true;
-      reqUrl = 'https://' + reqUrl.slice(7);
-    }
-    var sendReq = function (u) {
-      xhr.open('get', u);
-      xhr.responseType = 'text';
-      xhr.overrideMimeType('text\/plain; charset=x-user-defined');
-      xhr.send();
-    };
-
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState === 2) {
-        content_length = xhr.getResponseHeader('content-length') || content_length;
-        requestFrame();
-      }
-    };
-
-    xhr.onload = xhr.onprogress = function (e) {
-      this_res = this;
-      load_end = e.type === 'load';
-    };
-
-    xhr.onerror = function () {
-      if (triedHttps && reqUrl !== url) {
-        triedHttps = false;
-        reqUrl = url;
-        return sendReq(reqUrl);
-      }
-      if (!triedProxy && /^https?:\/\//i.test(url)) {
-        triedProxy = true;
-        return sendReq('https://' + 'api.' + 'codetabs.com' + '/v1/' + 'proxy?quest=' + encodeURIComponent(url));
-      }
-      parseFinish();
-      listener.send('error', { text: 'Error connect (CORS or bad URL)' });
-    };
-
-    xhr.onabort = function () {
-      parseFinish();
-      listener.send('error', { text: 'Load abort' });
-    };
-
-    xhr.ontimeout = function () {
-      parseFinish();
-      listener.send('error', { text: 'Load timeout' });
-    };
-
-    sendReq(reqUrl);
-  }
-
-  var Parser = {
-    listener: listener,
-    start: parseStart
-  };
-
-  (function () {
-    try {
-      Object.defineProperty(Parser, 'listener', {
-        get: function () { return listener; },
-        set: function (l) { if (l) listener = l; },
-        configurable: true
-      });
-    } catch (e) {}
-  })();
-
-  var Guide = function () {
-    function Guide() {
-      _classCallCheck(this, Guide);
-    }
-
-    _createClass(Guide, null, [{
-      key: "init",
-      value: function init() {
-        var _this = this;
-        if (Compat.field('iptv_guide_update_after_start')) this.update();
-        if (this.update_timer) clearInterval(this.update_timer);
-        this.update_timer = setInterval(function () {
-          var st = Compat.object('iptv_guide_updated_status');
-          var lastupdate = st.time || 0;
-          var waitMs = st.type === 'error' ? 1800000 : (1000 * 60 * 60 * Compat.field('iptv_guide_interval', '24'));
-          if (Compat.field('iptv_guide_interval', '24') > 0 && lastupdate + waitMs < Date.now()) _this.update();
-        }, 1000 * 60);
-      }
-    }, {
-      key: "update",
-      value: function update(status_elem, directUrl) {
-        var url = directUrl || String(Lampa.Storage.get('iptv_guide_url', '') || '').trim();
-        if ((directUrl || Compat.field('iptv_guide_custom')) && url) {
-          if (!window.iptv_guide_update_process) {
-            Parser.listener = Lampa.Subscribe();
-            window.iptv_guide_update_process = Parser.listener;
-            var last_id = -1;
-            var program = [];
-            var accepted = {};
-            var finish_notified = false;
-            Parser.listener.follow('program', function (data) {
-              if (!accepted[data.id]) return;
-              if (last_id == data.id) program.push(data.program);else {
-                if (last_id != -1 && program.length) DB.rewriteData('epg', last_id, program)["finally"](function () {});
-                last_id = data.id;
-                program = [data.program];
-              }
-            });
-            Parser.listener.follow('channel', function (data) {
-              
-              accepted[data.channel.id] = true;
-              var keys = [];
-              var push = function push(n) {
-                n = (n || '').toLowerCase();
-                if (n && keys.indexOf(n) < 0) keys.push(n);
-                var c = Utils.clearChannelName(n || '').toLowerCase();
-                if (c && keys.indexOf(c) < 0) keys.push(c);
-              };
-              push(data.channel.id);
-              data.channel.names.forEach(push);
-              keys.forEach(function (name) {
-                DB.addData('epg_channels', name, {
-                  id: data.channel.id,
-                  ic: data.channel.icon
-                })["catch"](function () {});
-              });
-            });
-
-            if (Lampa.Processing && typeof Lampa.Processing.push === 'function') {
-              Parser.listener.follow('percent', function (data) {
-                try { Lampa.Processing.push('iptv', data.percent); } catch (pe) {}
-              });
-            }
-
-            Parser.listener.follow('end', function (data) {
-              if (last_id != -1) DB.rewriteData('epg', last_id, program)["finally"](function () {});
-              program = [];
-              var count = Object.keys(accepted).length;
-              Compat.set('iptv_guide_updated_status', {
-                type: 'finish',
-                channels: count,
-                time: Date.now()
-              });
-              if (!finish_notified) {
-                finish_notified = true;
-                Parser.listener.send('finish', { count: count, time: Date.now() });
-              }
-              window.iptv_guide_update_process.destroy();
-              window.iptv_guide_update_process = false;
-            });
-            Parser.listener.follow('error', function (data) {
-              window.iptv_guide_update_process.destroy();
-              window.iptv_guide_update_process = false;
-              window._epgChQueue = []; if (window._epgChFlushT) { clearTimeout(window._epgChFlushT); window._epgChFlushT = null; }
-              Compat.set('iptv_guide_updated_status', {
-                type: 'error',
-                text: data.text,
-                time: Date.now()
-              });
-            });
-
-            if (DB.clearTable) {
-              DB.clearTable('epg')["finally"](function () {});
-              DB.clearTable('epg_channels')["finally"](function () {});
-            }
-            setTimeout(function () { Parser.start(url); }, 100);
-          }
-        } else if (status_elem) {
-          Compat.noty(Lampa.Lang.translate('iptv_guide_error_link'));
-        }
-      }
-    }]);
-
-    return Guide;
-  }();
-
-  var guide_whitelist = null;
-  Guide.setChannels = function (channels) {
-    var set = {};
-    channels.forEach(function (c) {
-      if (c.tvg && c.tvg.id) set['id:' + String(c.tvg.id).toLowerCase()] = 1;
-      var add = function add(n) {
-        var k = (n || '').toLowerCase().replace(/^\uFEFF/, '').replace(/["'`]/g, '').replace(/\s+/g, ' ').trim();
-        if (k) set['n:' + k] = 1;
-      };
-      add(c.name);
-      add(Utils.clearChannelName(c.name));
-    });
-    guide_whitelist = set;
-  };
-  Guide.matchChannel = function (names) {
-    if (!guide_whitelist) return true;
-    for (var i = 0; i < names.length; i++) {
-      var k = (names[i] || '').toLowerCase().replace(/^\uFEFF/, '').replace(/["'`]/g, '').replace(/\s+/g, ' ').trim();
-      if (k && (guide_whitelist['n:' + k] || guide_whitelist['id:' + k])) return true;
-    }
-    return false;
-  };
   function init$2() {
     Lampa.Template.add('cub_iptv_content', "\n        <div class=\"iptv-content\">\n            <div class=\"iptv-content__menu\"></div>\n            <div class=\"iptv-content__channels\"></div>\n            <div class=\"iptv-content__details\"></div>\n        </div>\n    ");
     Lampa.Template.add('cub_iptv_menu', "\n        <div class=\"iptv-menu\">\n            <div class=\"iptv-menu__body\">\n                <div class=\"iptv-menu__head\">\n                    <div class=\"iptv-menu__title\"></div>\n                    <div class=\"iptv-menu__search selector\">\n                        <svg width=\"23\" height=\"22\" viewBox=\"0 0 23 22\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n                            <circle cx=\"9.9964\" cy=\"9.63489\" r=\"8.43556\" stroke=\"currentColor\" stroke-width=\"2.4\"></circle>\n                            <path d=\"M20.7768 20.4334L18.2135 17.8701\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\"></path>\n                        </svg>\n                    </div>\n                </div>\n                <div class=\"iptv-menu__list\"></div>\n            </div>\n        </div>\n    ");
@@ -7243,9 +6544,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     Lampa.Template.add('cub_iptv_icon_back', "\n        <svg version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\" xml:space=\"preserve\">\n            <path fill=\"none\" stroke=\"currentColor\" stroke-width=\"48\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M336 96L176 256l160 160\"/>\n        </svg>\n    ");
     Lampa.Template.add('cub_iptv_hud', "\n        <div class=\"iptv-hud\">\n            <div class=\"iptv-hud__content\">\n                <div class=\"iptv-hud__menu\"></div>\n                <div class=\"iptv-hud__program\"></div>\n            </div>\n        </div>\n    ");
     Lampa.Template.add('cub_iptv_channel_main_board', "\n        <div class=\"iptv-channel iptv-channel--main selector layer--visible layer--render\">\n            <div class=\"iptv-channel__body\">\n                <img class=\"iptv-channel__ico\">\n            </div>\n        </div>\n    ");
-    Lampa.Template.add('settings_iptv_guide', "<div>\n        <div class=\"settings-param selector\" data-type=\"toggle\" data-name=\"iptv_guide_custom\" data-children=\"use_custom_guide\">\n            <div class=\"settings-param__name\">#{iptv_param_guide_custom_title}</div>\n            <div class=\"settings-param__value\"></div>\n            <div class=\"settings-param__descr\">#{iptv_param_guide_custom_descr}</div>\n        </div>\n        <div data-parent=\"use_custom_guide\">\n            <div class=\"settings-param selector\" data-type=\"input\" data-name=\"iptv_guide_url\" placeholder=\"#{torrent_parser_set_link}\">\n                <div class=\"settings-param__name\">#{settings_parser_jackett_link}</div>\n                <div class=\"settings-param__value\"></div>\n                <div class=\"settings-param__descr\">#{iptv_param_guide_url_descr}</div>\n            </div>\n            <div class=\"settings-param selector\" data-type=\"select\" data-name=\"iptv_guide_save\">\n                <div class=\"settings-param__name\">#{iptv_param_guide_save_title}</div>\n                <div class=\"settings-param__value\"></div>\n                <div class=\"settings-param__descr\">#{iptv_param_guide_save_descr}</div>\n            </div>\n            <div class=\"settings-param selector\" data-type=\"select\" data-name=\"iptv_guide_interval\">\n                <div class=\"settings-param__name\">#{iptv_param_guide_interval_title}</div>\n                <div class=\"settings-param__value\"></div>\n                <div class=\"settings-param__descr\">#{iptv_param_guide_interval_descr}</div>\n            </div>\n            <div class=\"settings-param selector\" data-type=\"toggle\" data-name=\"iptv_guide_update_after_start\">\n                <div class=\"settings-param__name\">#{iptv_param_guide_update_after_start}</div>\n                <div class=\"settings-param__value\"></div>\n            </div>\n            <div class=\"settings-param selector settings-param--button update-guide-now\" data-static=\"true\">\n                <div class=\"settings-param__name\">#{iptv_param_guide_update_now}</div>\n            </div>\n            <div class=\"settings-param update-guide-status\" data-static=\"true\">\n                <div class=\"settings-param__name\">#{iptv_guide_status_finish}</div>\n                <div class=\"settings-param__value\">#{iptv_guide_status_noupdates}</div>\n            </div>\n        </div>\n    </div>");
-
-    if (Compat.iptvEnabled()) {
+if (Compat.iptvEnabled()) {
       Lampa.Template.add('about', "<div class=\"about\">\n            <div>#{iptv_about_text}</div>\n            <div class=\"overhide\">\n                <div class=\"about__contacts\">\n                    <div><small>#{about_channel}</small><br>@lampa_channel</div>\n                    <div><small>#{about_group}</small><br>@lampa_group</div>\n                    <div><small>#{about_version}</small><br><span class=\"version_app\"></span></div>\n                    <div class=\"hide platform_android\"><small>#{about_version} Android APK</small><br><span class=\"version_android\"></span></div>\n                </div>\n            </div>\n        </div>");
     }
     var css = [
@@ -7387,83 +6686,6 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     init: init$2
   };
   function init$1() {
-    Compat.paramsTrigger('iptv_guide_update_after_start', false);
-    Compat.paramsTrigger('iptv_guide_custom', false);
-    Compat.paramsInput('iptv_guide_url', '');
-    Compat.paramsSelect('iptv_guide_interval', {
-      '0': '#{iptv_param_guide_update_custom}',
-      '1': '1',
-      '2': '2',
-      '3': '3',
-      '5': '5',
-      '8': '8',
-      '12': '12',
-      '18': '18',
-      '24': '24 / 1',
-      '48': '48 / 2',
-      '72': '72 / 3',
-      '96': '96 / 4',
-      '120': '120 / 5',
-      '144': '144 / 6',
-      '168': '168 / 7'
-    }, '24');
-    Compat.paramsSelect('iptv_guide_save', {
-      '1': '1',
-      '2': '2',
-      '3': '3',
-      '4': '4',
-      '5': '5',
-      '6': '6',
-      '7': '7',
-      '14': '14'
-    }, '3');
-    Lampa.Settings.listener.follow('open', function (e) {
-      if (e.name == 'iptv_guide') {
-        var status = e.body.find('.update-guide-status');
-        var parser = window.iptv_guide_update_process;
-
-        var listen = function listen() {
-          if (!parser || parser._uiListened) return;
-          parser._uiListened = true;
-          parser.follow('start', function (data) {
-            status.find('.settings-param__name').text(Lampa.Lang.translate('iptv_guide_status_update'));
-            status.find('.settings-param__value').text(Lampa.Lang.translate('iptv_guide_status_parsing') + ' ' + (data && data.percent >= 0 ? data.percent.toFixed(2) + '%' : Lampa.Lang.translate('iptv_guide_status_loading')));
-          });
-          parser.follow('percent', function (data) {
-            status.find('.settings-param__value').text(Lampa.Lang.translate('iptv_guide_status_parsing') + ' ' + data.percent.toFixed(2) + '%');
-          });
-          parser.follow('finish', function (data) {
-            status.find('.settings-param__name').text(Lampa.Lang.translate('iptv_guide_status_finish'));
-            status.find('.settings-param__value').text(Lampa.Lang.translate('iptv_guide_status_channels') + ' - ' + data.count + ', ' + Lampa.Lang.translate('iptv_guide_status_date') + ' - ' + Lampa.Utils.parseTime(data.time).briefly);
-          });
-          parser.follow('error', function (data) {
-            status.find('.settings-param__name').text(Lampa.Lang.translate('title_error'));
-            status.find('.settings-param__value').text(data.text);
-          });
-        };
-
-        e.body.find('.update-guide-now').on('hover:enter', function () {
-          if (window.iptv_guide_update_process) return Compat.noty(Lampa.Lang.translate('iptv_guide_status_update_wait'));
-          Guide.update(status);
-          parser = window.iptv_guide_update_process;
-          listen();
-        });
-        var last_status = Compat.object('iptv_guide_updated_status');
-
-        if (last_status.type) {
-          if (last_status.type == 'error') {
-            status.find('.settings-param__name').text(Lampa.Lang.translate('title_error'));
-            status.find('.settings-param__value').text(last_status.text);
-          }
-
-          if (last_status.type == 'finish') {
-            status.find('.settings-param__value').text(Lampa.Lang.translate('iptv_guide_status_channels') + ' - ' + last_status.channels + ', ' + Lampa.Lang.translate('iptv_guide_status_date') + ' - ' + Lampa.Utils.parseTime(last_status.time).briefly);
-          }
-        }
-
-        if (parser) listen();
-      }
-    });
     Lampa.SettingsApi.addComponent({
       component: 'iptv',
       icon: "<svg height=\"36\" viewBox=\"0 0 38 36\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n            <rect x=\"2\" y=\"8\" width=\"34\" height=\"21\" rx=\"3\" stroke=\"white\" stroke-width=\"3\"/>\n            <line x1=\"13.0925\" y1=\"2.34874\" x2=\"16.3487\" y2=\"6.90754\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n            <line x1=\"1.5\" y1=\"-1.5\" x2=\"9.31665\" y2=\"-1.5\" transform=\"matrix(-0.757816 0.652468 0.652468 0.757816 26.197 2)\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n            <line x1=\"9.5\" y1=\"34.5\" x2=\"29.5\" y2=\"34.5\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n        </svg>",
@@ -7483,7 +6705,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       }
     });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_category_ttl', type: 'select', values: { '0': 'Всегда «Все каналы»', '15': 'Через 15 минут', '30': 'Через 30 минут', '120': 'Через 2 часа', '-1': 'Помнить всегда' }, "default": '30' }, field: { name: 'Сброс папки на «Все каналы»' } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { type: 'button' }, field: { name: Lampa.Lang.translate('iptv_param_guide') }, onChange: function () { Lampa.Settings.create('iptv_guide', { onBack: function () { Lampa.Settings.create('iptv'); } }); } }); Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_channel_sort', type: 'select', values: { "default": '#{iptv_param_sort_default}', name: '#{iptv_param_sort_alphabet}', hd: '#{iptv_param_sort_hd}', hd_alpha: '#{iptv_param_sort_hd_alpha}' }, "default": 'name' }, field: { name: Lampa.Lang.translate('iptv_param_channel_sort') }, onChange: function () { if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload(); } });
+    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_channel_sort', type: 'select', values: { "default": '#{iptv_param_sort_default}', name: '#{iptv_param_sort_alphabet}', hd: '#{iptv_param_sort_hd}', hd_alpha: '#{iptv_param_sort_hd_alpha}' }, "default": 'name' }, field: { name: Lampa.Lang.translate('iptv_param_channel_sort') }, onChange: function () { if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_only_hd', type: 'trigger', "default": false }, field: { name: Lampa.Lang.translate('iptv_param_only_hd') }, onChange: function () { Filters.reload(); } });
     
     
@@ -7553,29 +6775,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
         ru: 'К сожалению, для работы плагина необходимо обновить вашу лампу путём её перезагрузки. Она устарела и без этой процедуры плагин не будет функционировать.',
         en: 'Unfortunately, for the plugin to work, you need to update your lamp by rebooting it. It is outdated and without this procedure the plugin will not function.'
       },
-      iptv_param_guide: { ru: 'Телегид', en: 'TV Guide' },
-      iptv_search_no_result: { ru: 'Нет результатов по запросу', en: 'No results found' },
-      iptv_guide_status_update_wait: { ru: 'Идёт процесс обновления, подождите...', en: 'Updating process in progress, please wait...' },
-      iptv_guide_status_update: { ru: 'Идёт обновление', en: 'Update in progress' },
-      iptv_guide_status_parsing: { ru: 'Парсинг', en: 'Parsing' },
-      iptv_guide_status_finish: { ru: 'Статус последнего обновления', en: 'Status of the last update' },
-      iptv_guide_status_channels: { ru: 'Каналов', en: 'Channels' },
-      iptv_guide_status_date: { ru: 'обновлено', en: 'updated' },
-      iptv_guide_status_noupdates: { ru: 'Ещё нет обновлений', en: 'No updates yet' },
-      iptv_guide_error_link: { ru: 'Укажите ссылку на телегид', en: 'Specify the TV guide link' },
-      iptv_param_guide_custom_title: { ru: 'Использовать свою ссылку', en: 'Use your own link' },
-      iptv_param_guide_custom_descr: {
-        ru: 'Укажите свою ссылку на телегид, если не хотите использовать телегид от CUB',
-        en: 'Specify your TV guide link if you do not want to use the CUB TV guide'
-      },
-      iptv_param_guide_url_descr: { ru: 'Укажите свою ссылку на телегид EPG', en: 'Specify your EPG TV guide link' },
-      iptv_param_guide_interval_title: { ru: 'Интервал обновления', en: 'Update Interval' },
-      iptv_param_guide_interval_descr: { ru: 'Через сколько часов обновлять телегид', en: 'How many hours to update the TV guide' },
-      iptv_param_guide_update_after_start: { ru: 'Обновить при запуске приложения', en: 'Update on application startup' },
-      iptv_param_guide_update_now: { ru: 'Обновить телегид', en: 'Update TV Guide Now' },
-      iptv_param_guide_save_title: { ru: 'Число дней хранения', en: 'Number of Days to Keep' },
-      iptv_param_guide_save_descr: { ru: 'Сколько дней хранить телегид в кэше', en: 'How many days to keep the TV guide in the cache' },
-      iptv_param_guide_update_custom: { ru: 'Вручную', en: 'Manual' },
+            iptv_search_no_result: { ru: 'Нет результатов по запросу', en: 'No results found' },
       iptv_need_update_app: { ru: 'Обновите приложение до последней версии', en: 'Update the application to the latest version' },
       iptv_channel_lock: { ru: 'Заблокировать', en: 'Lock' },
       iptv_channel_unlock: { ru: 'Разблокировать', en: 'Unlock' },
@@ -7615,7 +6815,6 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       iptv_request_error: { ru: 'Ошибка запроса', en: 'Request error' },
       iptv_parse_empty: { ru: 'Не удалось разобрать плейлист', en: 'Failed to parse playlist' },
       iptv_error_connect: { ru: 'Ошибка соединения', en: 'Connection error' },
-      iptv_guide_status_loading: { ru: 'загрузка...', en: 'loading...' },
       iptv_quality_select: { ru: 'Качество канала', en: 'Channel quality' },
       iptv_quality_current: { ru: 'сейчас', en: 'current' },
       iptv_quality_changed: { ru: 'Выбор качества запомнен', en: 'Quality choice saved' },
@@ -7730,8 +6929,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     Templates.init();
     Settings.init();
     EPG.init();
-    Guide.init();
-    Lampa.Component.add('iptv', Component);
+Lampa.Component.add('iptv', Component);
 
     window._iptvBgWarmup = function (onFinish) {
       if (window._iptvWarmCache && window._iptvWarmCache.data) { if (typeof onFinish === 'function') onFinish(); return; }
@@ -7749,7 +6947,6 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
             d.playlist._groupMap = gm; d.playlist.channels = work; d.playlist.menu = AutoGroups.sortMenu(Filters.menu(work));
             if (target.id) window._iptvWarmCache = { id: target.id, data: d, raw: raw };
             setTimeout(function () {
-              try { Guide.setChannels(raw); } catch (ge) {}
               var pmE = 'lite'; try { pmE = Lampa.Storage.get('suite_perf_mode', 'lite'); } catch (e) {}
               var epgLim = pmE === 'max' ? 80 : (pmE === 'medium' ? 35 : 12);
               var epgChs = work.filter(function (c) { return c && (c.id || (c.tvg && c.tvg.id)); }).slice(0, epgLim);
@@ -8036,8 +7233,8 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     // Очистка кэша IndexedDB (плейлисты и EPG)
     window._lmxClearIndexedDB = function () {
       try {
-        localStorage.removeItem('tmdb_img_mirror'); localStorage.removeItem('lmx_desk_player'); Object.keys(localStorage).forEach(function(k){ if(k.indexOf('iptv_sync_playlist_')===0 || k.indexOf('iptv_sync_params_')===0 || k.indexOf('iptv_playlist_params_')===0) localStorage.removeItem(k); }); window._epgChQueue = []; if (window._epgChFlushT) { clearTimeout(window._epgChFlushT); window._epgChFlushT = null; }
-        try { if (DB && DB.db && typeof DB.db.close === 'function') { DB.db.close(); DB.db = null; } } catch (ce) {} if (window.indexedDB && window.indexedDB.open) {
+        localStorage.removeItem('tmdb_img_mirror'); localStorage.removeItem('lmx_desk_player'); Object.keys(localStorage).forEach(function(k){ if(k.indexOf('iptv_sync_playlist_')===0 || k.indexOf('iptv_sync_params_')===0) localStorage.removeItem(k); }); window._epgChQueue = []; if (window._epgChFlushT) { clearTimeout(window._epgChFlushT); window._epgChFlushT = null; }
+        if (window.indexedDB && window.indexedDB.open) {
           var q = window.indexedDB.open('cub_iptv');
           q.onsuccess = function (ev) {
             try {

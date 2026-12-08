@@ -19,7 +19,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.2.2';
+  var LAMPAMAX_VER = '1.2.9';
   (function(){if(typeof Element==='undefined')return;var ep=Element.prototype;if(!ep.addClass)ep.addClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.add(x)});return this};if(!ep.removeClass)ep.removeClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.remove(x)});return this};if(!ep.toggleClass)ep.toggleClass=function(k,f){if(f===undefined)this.classList.toggle(k);else this.classList.toggle(k,!!f);return this};if(!ep.text)ep.text=function(v){if(v===undefined)return this.textContent;this.textContent=v;return this};if(!ep.html)ep.html=function(v){if(v===undefined)return this.innerHTML;this.innerHTML=v;return this};if(!ep.empty)ep.empty=function(){while(this.firstChild)this.removeChild(this.firstChild);return this};if(!ep.find)ep.find=function(q){return this.querySelector(q)};if(!ep.on)ep.on=function(ev,fn){var t=this;String(ev||'').split(/\s+/).forEach(function(e){if(e)t.addEventListener(e,fn)});return this}})();
   window._lmxCopy=function(t,m){var b=function(){var a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;top:0;left:0;opacity:0.01;z-index:999999";document.body.appendChild(a);a.focus();a.select();try{a.setSelectionRange(0,999999)}catch(e){}var ok=document.execCommand("copy");document.body.removeChild(a);if(ok&&Lampa.Noty)Lampa.Noty.show(m||"Скопировано");else if(Lampa.Input)Lampa.Input.edit({title:"Скопируйте код:",value:t,free:true,nosave:true},function(){})};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){if(Lampa.Noty)Lampa.Noty.show(m||"Скопировано")}).catch(b);else b()};window._lmxUtils = {
     prepareUrl: function (u) { return (window._lmxUrlPrepare ? window._lmxUrlPrepare(u) : u); },
@@ -111,11 +111,10 @@
     window.addEventListener("pagehide", function () { if (_saveLogT) { clearTimeout(_saveLogT); flushLogs(); } });
     document.addEventListener("visibilitychange", function () { if (document.hidden && _saveLogT) { clearTimeout(_saveLogT); flushLogs(); } });
     function flushLogs() {
-      _saveLogT = null;
+      if (_saveLogT) { clearTimeout(_saveLogT); _saveLogT = null; }
       pruneOldLogs();
       try {
-        if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === "function") Lampa.Storage.set("lampamax_diag_logs", logMap);
-        else localStorage.setItem("lampamax_diag_logs", JSON.stringify(logMap));
+        localStorage.setItem("lampamax_diag_logs", JSON.stringify(logMap));
       } catch (e) {}
     }
     function addLog(lvl, msg) {
@@ -140,7 +139,11 @@
             else arr.shift();
           }
         }
-        if (!_saveLogT) _saveLogT = setTimeout(flushLogs, 1500);
+        if (lvl !== "INFO" && lvl !== "NET_SLOW" && lvl !== "IMG_BROKEN") {
+          flushLogs();
+        } else if (!_saveLogT) {
+          _saveLogT = setTimeout(flushLogs, 1500);
+        }
       } catch (e) {}
     }
     var _baseHeap = (window.performance && performance.memory) ? performance.memory.usedJSHeapSize : 0;
@@ -176,7 +179,12 @@
 
       // 1. Перехват XHR и Fetch (HTTP ошибки 4xx/5xx/0 и медленные ответы > 8с)
       if (typeof XMLHttpRequest !== "undefined") {
-        var origOpen = XMLHttpRequest.prototype.open;
+        var origAbort = XMLHttpRequest.prototype.abort;
+    XMLHttpRequest.prototype.abort = function () {
+        this._lmxAborted = true;
+        return origAbort.apply(this, arguments);
+    };
+    var origOpen = XMLHttpRequest.prototype.open;
         var origSend = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.open = function (m, u) {
           this._lmxUrl = String(u || "");
@@ -185,7 +193,7 @@
         };
         XMLHttpRequest.prototype.send = function () {
           var xhr = this;
-          xhr.addEventListener("loadend", function () {
+          xhr.addEventListener("loadend", function () { if (xhr._lmxAborted) return;
             var dt = Date.now() - (xhr._lmxT0 || Date.now());
             if ((xhr.status >= 400 || (xhr.status === 0 && xhr._lmxUrl && xhr._lmxUrl.indexOf("http") === 0)) && !/(\/gst\/echo|personal\.lampa|\/(?:timeline|ad|metric|stat)\/|cors\/check)/i.test(xhr._lmxUrl || "")) {
               addLog("NET_FAIL", "XHR HTTP " + xhr.status + " (" + dt + "ms) -> " + xhr._lmxUrl);
@@ -327,7 +335,7 @@
       }, 2000);
     })();
 
-    var _lmxErrTags = ["ERR","PROMISE","CONSOLE_ERR","PLAYER","IPTV_ERR","EPG_ERR","UI_FAIL","CHANNEL_FAIL","FOLDER_FAIL","PROXY_FAIL","NAV_FAIL","EXT_FAIL","MEM_WARN","DOM_LEAK","FREEZE_WARN","NET_FAIL","NET_SLOW","CFG_WARN","MOD_FAIL","IMG_BROKEN","ROW_EMPTY","LAYOUT_WARN","BUFFER_WARN","STORAGE_FULL","DB_FAIL","CLICK_DEAD","FOCUS_LOST","FPS_DROP"];
+    var _lmxErrTags = ["ERR","PROMISE","CONSOLE_ERR","PLAYER","IPTV_ERR","EPG_ERR","UI_FAIL","CHANNEL_FAIL","FOLDER_FAIL","PROXY_FAIL","NAV_FAIL","EXT_FAIL","MEM_WARN","DOM_LEAK","FREEZE_WARN","NET_FAIL","NET_SLOW","CFG_WARN","MOD_FAIL","IMG_BROKEN","ROW_EMPTY","LAYOUT_WARN","BUFFER_WARN","STORAGE_FULL","DB_FAIL","CLICK_DEAD","FOCUS_LOST","FPS_DROP","FETCH_ERR","FETCH_FAIL","PROMISE_ERR"];
     var _lmxErrRx = new RegExp("\\[(" + _lmxErrTags.join("|") + ")\\]");
     window._lmxErrTags = _lmxErrTags;
     window._lmxLog = addLog;
@@ -378,6 +386,42 @@
         addLog("IMG_BROKEN", "12+ images failed to load in 15s (sample: " + el.src.slice(0, 120) + ")");
       }
     }, true);
+    
+    if (!window._lmxExtraHooks) {
+        window._lmxExtraHooks = true;
+
+    if (!window._lmxPerfGuard) {
+        window._lmxPerfGuard = true;
+        window._lmxTimers = window._lmxTimers || [];
+        window._lmxRegTimer = function (id) {
+            window._lmxTimers.push(id);
+            return id;
+        };
+        window._lmxClearTimers = function () {
+            while (window._lmxTimers.length) {
+                clearInterval(window._lmxTimers.pop());
+            }
+        };
+        // Очистка висящих фоновых ресурсов при смене экранов Lampa
+        var _attachActivityCleaner = function () {
+            if (window.Lampa && Lampa.Listener && !window._lmxActClean) {
+                window._lmxActClean = true;
+                Lampa.Listener.follow('activity', function (e) {
+                    if (e.type === 'destroy') {
+                        try {
+                            var imgs = document.querySelectorAll('img[data-src]');
+                            for (var i = 0; i < imgs.length; i++) {
+                                if (!document.body.contains(imgs[i])) imgs[i].src = '';
+                            }
+                        } catch (err) {}
+                    }
+                });
+            }
+        };
+        setTimeout(_attachActivityCleaner, 2000);
+    }
+    }
+
     window.addEventListener("error", function (e) {
       addLog("ERR", (e && e.message ? e.message : "Script error") + (e && e.filename ? " @ " + e.filename + ":" + e.lineno : "") + (e && e.error && e.error.stack ? "\n" + e.error.stack : ""));
     });
@@ -390,7 +434,87 @@
       try { addLog("CONSOLE_ERR", Array.prototype.slice.call(arguments).map(function(x){ if (x instanceof Error) return (x.message || String(x)) + (x.stack ? "\n" + x.stack : ""); return typeof x === "object" ? JSON.stringify(x) : String(x); }).join(" ")); } catch (e) {}
       if (origErr) return origErr.apply(console, arguments);
     };
+    
+    // === Telegram Reporter & Instant Flush ===
+    window._lmxSendLogsToTg = function (silent) {
+        var token = atob('OTExMjM5Mzc1MDpBQUZyU0J3aDVCcV9na2pzUjJZa2hfc29xV0w4QlF6ZGpFQQ==');
+        var chatId = atob('OTI4ODU4NzgwMw==');
+        try { flushLogs(); } catch (e) {}
+
+        var report = '';
+        try {
+            report = buildReportText(logMap, 'Telegram Export');
+        } catch (e) {
+            report = 'Report build error: ' + (e && e.message ? e.message : e);
+        }
+
+        var dName = (devName || navigator.platform || 'TV').replace(/[^a-zA-Z0-9_-]/g, '_');
+        var fileName = 'LampaMax_' + dName + '_' + LAMPAMAX_VER + '.txt';
+        var caption = '📊 Лог LampaMax v' + LAMPAMAX_VER + '\n📱 ' + devKey + '\n🌐 ' + (navigator.userAgent || '').slice(0, 110);
+
+        if (!silent && window.Lampa && Lampa.Noty) {
+            Lampa.Noty.show('Отправка логов в Telegram...');
+        }
+
+        var sendTextFallback = function () {
+            var shortText = caption + '\n\n' + report.slice(-3200);
+            var url = 'https://api.telegram.org/bot' + token + '/sendMessage';
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', url, true);
+            xhr.setRequestHeader('Content-Type', 'application/json');
+            xhr.onload = function () {
+                if (xhr.status === 200) {
+                    addLog('INFO', 'Logs sent to Telegram (text fallback)');
+                    if (!silent && window.Lampa && Lampa.Noty) Lampa.Noty.show('Отчёт отправлен в Telegram!');
+                } else {
+                    addLog('NET_FAIL', 'TG sendMessage HTTP ' + xhr.status);
+                    if (!silent && window.Lampa && Lampa.Noty) Lampa.Noty.show('Ошибка отправки TG: ' + xhr.status);
+                }
+            };
+            xhr.onerror = function () {
+                addLog('NET_FAIL', 'TG sendMessage network error');
+                if (!silent && window.Lampa && Lampa.Noty) Lampa.Noty.show('Нет связи с Telegram API');
+            };
+            xhr.send(JSON.stringify({ chat_id: chatId, text: shortText }));
+        };
+
+        try {
+            if (typeof Blob !== 'undefined' && typeof FormData !== 'undefined') {
+                var blob = new Blob([report], { type: 'text/plain;charset=utf-8' });
+                var fd = new FormData();
+                fd.append('chat_id', chatId);
+                fd.append('caption', caption);
+                fd.append('document', blob, fileName);
+
+                var xhrDoc = new XMLHttpRequest();
+                xhrDoc.open('POST', 'https://api.telegram.org/bot' + token + '/sendDocument', true);
+                xhrDoc.onload = function () {
+                    if (xhrDoc.status === 200) {
+                        addLog('INFO', 'Logs sent to Telegram (.txt document)');
+                        if (!silent && window.Lampa && Lampa.Noty) Lampa.Noty.show('Файл отчёта отправлен в Telegram!');
+                    } else {
+                        sendTextFallback();
+                    }
+                };
+                xhrDoc.onerror = function () {
+                    sendTextFallback();
+                };
+                xhrDoc.send(fd);
+            } else {
+                sendTextFallback();
+            }
+        } catch (err) {
+            sendTextFallback();
+        }
+    };
+
+    if (!window._lmxFlushAttached) {
+        window._lmxFlushAttached = true;
+        window.addEventListener('beforeunload', flushLogs);
+    }
+
     window._lmxClearLogs = function () {
+        if (_saveLogT) { clearTimeout(_saveLogT); _saveLogT = null; }
       window._lmxClearingLogs = true;
       logMap = {};
       logMap[devKey] = [];
@@ -578,7 +702,7 @@
         var arr = (Array.isArray(allMap[dk]) ? allMap[dk] : []).map(function (x) { return typeof x === "string" ? x : (x && x.s ? x.s : ""); }).filter(Boolean);
         var errCnt = arr.filter(function (s) { return errRx.test(s) && s.indexOf("Manual external") < 0; }).length;
         var lastLine = arr.length ? arr[arr.length - 1] : "";
-        var lastTsM = lastLine.match(/^\[([^\]]+)\]/);
+        var lastTsM = lastLine.match(/^\[(\d{2}\.\d{2}\.\d{2}\s\d{2}:\d{2}:\d{2})\]/);
         var lastTs = lastTsM ? (" · " + lastTsM[1]) : "";
         return {
           title: (errCnt > 0 ? "⚠️ " : "✅ ") + dk + (dk === devKey ? " (этот)" : ""),
@@ -1048,6 +1172,12 @@
       param: { type: 'button' },
       field: { name: '☁️ Отправить логи этого устройства в облако CUB сейчас', description: 'Объединяет журнал с облаком и сохраняет в бэкап Lampa' },
       onChange: function () { if (typeof window._lmxPushCloudLogs === 'function') window._lmxPushCloudLogs(true); }
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'lampa_suite_hub',
+      param: { name: 'lmx_send_tg_btn', type: 'button' },
+      field: { name: '✈️ Отправить логи в Telegram', description: 'Мгновенная отправка .txt отчёта разработчику (работает на Smart TV и телефонах)' },
+      onChange: function () { if (typeof window._lmxSendLogsToTg === 'function') window._lmxSendLogsToTg(false); }
     });
     Lampa.SettingsApi.addParam({
       component: 'lampa_suite_hub',

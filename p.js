@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.7.3';
+  var LAMPAMAX_VER = '1.7.4';
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
     if (/^(?:message:\s*)?script\s*error\.?(?:\s*(?:file|line|url|stack)\s*:[\s\S]*)?$/i.test(msg) && !(ev && ev.filename)) {
@@ -659,7 +659,7 @@
       var now = performance.now ? performance.now() : Date.now();
       var dt = Math.round(now - lastScrollTs);
       lastScrollTs = now;
-      if (dt > 650 && dt < 1400 && Date.now() - lastScrollLog > 10000) {
+      if (!window.iptv_mobile && dt > 650 && dt < 1400 && Date.now() - lastScrollLog > 10000) {
         var el = ev.target;
         var cls = (el && el.className && typeof el.className === "string") ? el.className.split(/\s+/)[0] : "window";
         if (/(iptv-|scroll|settings|selectbox|activity)/.test(cls)) {
@@ -7700,6 +7700,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           var isHdInit = (localStorage.getItem('iptv_only_hd') === 'true' || Compat.field('iptv_only_hd', false) === true);
           hdBtn.addClass('iptv-menu__list-item iptv-menu__hd-toggle selector' + (isHdInit ? ' active' : ''));
           hdBtn.text('HD');
+          hdBtn.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); applyHdLive(hdBtn, false, 'onclick'); };
           bindInstantTap(hdBtn, function () { applyHdLive(hdBtn, false, 'direct'); });
           mobToolsWrap.append(hdBtn);
           if (!window._lmxGlobalHdDocHook) {
@@ -7728,7 +7729,9 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
             setTimeout(function () {
               var prevCtrl = (Lampa.Controller && Lampa.Controller.enabled) ? Lampa.Controller.enabled().name : 'iptv_menu';
               var mBox = $('<div style="padding:0.3em 0"></div>');
+              var hdNow = (localStorage.getItem('iptv_only_hd') === 'true' || Compat.field('iptv_only_hd', false) === true);
               var mItems = [
+                { title: (hdNow ? '✅ ' : '⬜ ') + Lampa.Lang.translate('iptv_param_only_hd'), act: 'toggle_hd' },
                 { title: '📂 ' + Lampa.Lang.translate('iptv_cats_title'), act: 'cats' },
                 { title: '👁️ ' + Lampa.Lang.translate('iptv_hidden_title'), act: 'hch' },
                 { title: '🔀 ' + Lampa.Lang.translate('iptv_moves_list'), act: 'moves' },
@@ -7743,7 +7746,8 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
                   Lampa.Modal.close();
                   if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl);
                   setTimeout(function () {
-                    if (it.act === 'cats') HiddenGroups.showManager();
+                    if (it.act === 'toggle_hd') applyHdLive(document.querySelector('.iptv-menu__hd-toggle'), false, 'gear_menu');
+                    else if (it.act === 'cats') HiddenGroups.showManager();
                     else if (it.act === 'hch') HiddenChannels.showSelect();
                     else if (it.act === 'moves') Moves.showSelect(window.cub_iptv_raw_channels || data.playlist.channels);
                     else if (it.act === 'epg') { if (window.LMXGuide) LMXGuide.update(true); }

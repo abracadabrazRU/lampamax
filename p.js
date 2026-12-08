@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.6.9';
+  var LAMPAMAX_VER = '1.7.0';
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
     if (/^(?:message:\s*)?script\s*error\.?(?:\s*(?:file|line|url|stack)\s*:[\s\S]*)?$/i.test(msg) && !(ev && ev.filename)) {
@@ -7648,28 +7648,16 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
 
         if (window.iptv_mobile) {
           var bindInstantTap = function (el, fn) {
-            var lock = 0, sx = 0, sy = 0, moved = false;
+            var lock = 0;
             var handler = function (e) {
               if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
               if (e && e.stopPropagation) e.stopPropagation();
-              if (e && e.preventDefault) e.preventDefault();
               var now = Date.now();
-              if (now - lock < 650) return;
+              if (now - lock < 600) return;
               lock = now;
-              fn();
+              fn(e ? e.type : 'direct');
             };
-            el.addEventListener('touchstart', function (e) {
-              moved = false;
-              var t = e.touches && e.touches[0];
-              if (t) { sx = t.clientX; sy = t.clientY; }
-            }, { capture: true, passive: true });
-            el.addEventListener('touchmove', function (e) {
-              var t = e.touches && e.touches[0];
-              if (t && (Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12)) moved = true;
-            }, { capture: true, passive: true });
-            el.addEventListener('touchend', function (e) {
-              if (!moved) handler(e);
-            }, true);
+            el.addEventListener('pointerup', handler, true);
             el.addEventListener('click', handler, true);
             el.on('hover:enter', handler);
           };
@@ -7692,34 +7680,29 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           if (!window._lmxGlobalHdDocHook) {
             window._lmxGlobalHdDocHook = true;
             var gLock = 0, gSx = 0, gSy = 0;
-            document.addEventListener('touchstart', function (ev) {
-              var t = ev.touches && ev.touches[0];
-              if (t) { gSx = t.clientX; gSy = t.clientY; }
+            document.addEventListener('pointerdown', function (ev) {
+              gSx = ev.clientX || 0; gSy = ev.clientY || 0;
             }, { capture: true, passive: true });
             var checkGlobalHdHit = function (ev, evName) {
               var now = Date.now();
-              if (now - gLock < 650) return;
-              var cx = 0, cy = 0;
-              if (ev.changedTouches && ev.changedTouches[0]) {
-                cx = ev.changedTouches[0].clientX;
-                cy = ev.changedTouches[0].clientY;
-                if (Math.abs(cx - gSx) > 14 || Math.abs(cy - gSy) > 14) return;
-              } else if (typeof ev.clientX === 'number') {
-                cx = ev.clientX;
-                cy = ev.clientY;
-              }
+              if (now - gLock < 600) return;
+              var cx = (ev.changedTouches && ev.changedTouches[0]) ? ev.changedTouches[0].clientX : (ev.clientX || 0);
+              var cy = (ev.changedTouches && ev.changedTouches[0]) ? ev.changedTouches[0].clientY : (ev.clientY || 0);
               if (!cx && !cy) return;
-              var btn = document.querySelector('.iptv-menu__hd-toggle');
-              if (!btn) return;
-              var r = btn.getBoundingClientRect();
-              if (r.width > 0 && r.height > 0 && cx >= r.left - 4 && cx <= r.right + 4 && cy >= r.top - 4 && cy <= r.bottom + 4) {
-                gLock = now;
-                if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
-                if (ev.stopPropagation) ev.stopPropagation();
-                if (ev.preventDefault) ev.preventDefault();
-                applyHdLive(btn, false, 'doc_' + evName);
+              if (gSx && gSy && (Math.abs(cx - gSx) > 18 || Math.abs(cy - gSy) > 18)) return;
+              var btns = document.querySelectorAll('.iptv-menu__hd-toggle');
+              for (var bi = 0; bi < btns.length; bi++) {
+                var r = btns[bi].getBoundingClientRect();
+                if (r.width > 0 && r.height > 0 && cx >= r.left - 6 && cx <= r.right + 6 && cy >= r.top - 6 && cy <= r.bottom + 6) {
+                  gLock = now;
+                  if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                  if (ev.stopPropagation) ev.stopPropagation();
+                  applyHdLive(btns[bi], false, 'doc_' + evName);
+                  return;
+                }
               }
             };
+            document.addEventListener('pointerup', function (ev) { checkGlobalHdHit(ev, 'pointerup'); }, true);
             document.addEventListener('touchend', function (ev) { checkGlobalHdHit(ev, 'touchend'); }, true);
             document.addEventListener('click', function (ev) { checkGlobalHdHit(ev, 'click'); }, true);
           }

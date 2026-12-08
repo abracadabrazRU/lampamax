@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.5.9';
+  var LAMPAMAX_VER = '1.6.0';
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
     if (/^script\s*error\.?$/i.test(msg) && !(ev && ev.filename)) {
@@ -179,9 +179,38 @@
             else arr.shift();
           }
         }
-        if (!_saveLogT) { _saveLogT = setTimeout(flushLogs, 2000); }
+        if (typeof window._lmxOnLogLive === "function") {
+          try { window._lmxOnLogLive(devKey, arr[arr.length - 1]); } catch (eLive) {}
+        }
+        if (!_saveLogT) { _saveLogT = setTimeout(flushLogs, 1200); }
       } catch (e) {}
     }
+    window._lmxGetLogStats = function () {
+      var res = { total: 0, errors: 0, curTotal: 0, curErrors: 0, map: {} };
+      try {
+        var raw = localStorage.getItem("lampamax_diag_logs");
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) res.map = parsed;
+        }
+      } catch (e) {}
+      Object.keys(logMap).forEach(function (k) { res.map[k] = logMap[k]; });
+      Object.keys(res.map).forEach(function (dk) {
+        var arr = Array.isArray(res.map[dk]) ? res.map[dk] : [];
+        var errCnt = 0;
+        for (var i = 0; i < arr.length; i++) {
+          var s = typeof arr[i] === "string" ? arr[i] : (arr[i] && arr[i].s ? arr[i].s : "");
+          if (s && _lmxErrRx.test(s) && s.indexOf("Manual external") < 0) errCnt++;
+        }
+        res.total += arr.length;
+        res.errors += errCnt;
+        if (dk === devKey) {
+          res.curTotal = arr.length;
+          res.curErrors = errCnt;
+        }
+      });
+      return res;
+    };
     var _baseHeap = (window.performance && performance.memory) ? performance.memory.usedJSHeapSize : 0;
     var _lastTick = Date.now();
     setInterval(function () {
@@ -1077,21 +1106,35 @@
         actRow.append(btnDel);
         box.append(actRow);
 
-        var showLines = onlyErrors ? sel.lines.filter(function (s) { return errRx.test(s) && s.indexOf("Manual external") < 0; }) : sel.lines;
-        var listHtml = showLines.slice().reverse().map(function (line) {
-          var isErr = errRx.test(line) && line.indexOf("Manual external") < 0;
-          var bg = isErr ? "rgba(239,68,68,0.18)" : "rgba(255,255,255,0.05)";
-          var brd = isErr ? "1px solid rgba(239,68,68,0.45)" : "1px solid rgba(255,255,255,0.08)";
-          var col = isErr ? "#fca5a5" : "rgba(255,255,255,0.85)";
-          return '<div style="padding:0.55em 0.75em;margin-bottom:0.45em;border-radius:0.6em;background:' + bg + ';border:' + brd + ';color:' + col + ';font-family:monospace;font-size:0.86em;line-height:1.35;white-space:pre-wrap;word-break:break-word">' + esc(line) + '</div>';
-        }).join("");
-        box.append(listHtml || '<div style="opacity:0.6;padding:1em">Ошибок не зафиксировано</div>');
+        var listWrap = $('<div class="lmx-live-log-list"></div>');
+        function renderLiveList() {
+          var stNow = typeof window._lmxGetLogStats === "function" ? window._lmxGetLogStats() : null;
+          var freshArr = (stNow && Array.isArray(stNow.map[sel.dk])) ? stNow.map[sel.dk].map(function (x) { return typeof x === "string" ? x : (x && x.s ? x.s : ""); }).filter(Boolean) : sel.lines;
+          sel.lines = freshArr;
+          sel.errCnt = freshArr.filter(function (s) { return errRx.test(s) && s.indexOf("Manual external") < 0; }).length;
+          btnFilter.text(onlyErrors ? "📋 Показать все (" + sel.lines.length + ")" : "⚠️ Только ошибки (" + sel.errCnt + ")");
+          var showLines = onlyErrors ? freshArr.filter(function (s) { return errRx.test(s) && s.indexOf("Manual external") < 0; }) : freshArr;
+          var listHtml = showLines.slice().reverse().map(function (line) {
+            var isErr = errRx.test(line) && line.indexOf("Manual external") < 0;
+            var bg = isErr ? "rgba(239,68,68,0.18)" : "rgba(255,255,255,0.05)";
+            var brd = isErr ? "1px solid rgba(239,68,68,0.45)" : "1px solid rgba(255,255,255,0.08)";
+            var col = isErr ? "#fca5a5" : "rgba(255,255,255,0.85)";
+            return '<div style="padding:0.55em 0.75em;margin-bottom:0.45em;border-radius:0.6em;background:' + bg + ';border:' + brd + ';color:' + col + ';font-family:monospace;font-size:0.86em;line-height:1.35;white-space:pre-wrap;word-break:break-word">' + esc(line) + '</div>';
+          }).join("");
+          listWrap.html(listHtml || '<div style="opacity:0.6;padding:1em">Ошибок не зафиксировано</div>');
+        }
+        renderLiveList();
+        box.append(listWrap);
+        window._lmxOnLogLive = function (dk) {
+          if (dk === sel.dk && document.body.classList.contains("modal--open")) renderLiveList();
+        };
 
         Lampa.Modal.open({
           title: sel.dk,
           size: "large",
           html: box,
           onBack: function () {
+            window._lmxOnLogLive = null;
             Lampa.Modal.close();
             Lampa.Controller.toggle(prevCtrl);
             window._lmxViewLogsByDevice();
@@ -1529,8 +1572,8 @@
     });
     Lampa.SettingsApi.addParam({
       component: 'lampa_suite_hub',
-      param: { type: 'button' },
-      field: { name: '📊 Журнал логов по устройствам (на экране)', description: 'Просмотр ошибок по каждому устройству с фильтром' },
+      param: { name: 'lmx_view_logs_btn', type: 'button' },
+      field: { name: '📊 Журнал логов по устройствам (на экране)', description: 'Просмотр ошибок и лагов в реальном времени' },
       onChange: function () { if (typeof window._lmxViewLogsByDevice === 'function') window._lmxViewLogsByDevice(); }
     });
     if (!(window._lmxUtils && window._lmxUtils.isTV())) {
@@ -1542,10 +1585,29 @@
       });
       Lampa.SettingsApi.addParam({
         component: 'lampa_suite_hub',
-        param: { type: 'button' },
-        field: { name: '📥 Скачать лог диагностики (.txt)', description: (function(){ try { var m = JSON.parse(localStorage.getItem('lampamax_diag_logs') || '{}'), n = 0; Object.keys(m).forEach(function(k){ if(Array.isArray(m[k])) n += m[k].length; }); return 'Записей в журнале: ' + n + ' (сохраняет файл для анализа)'; } catch(e){ return 'Сохраняет файл с ошибками и настройками для анализа'; } })() },
+        param: { name: 'lmx_dl_logs_btn', type: 'button' },
+        field: { name: '📥 Скачать лог диагностики (.txt)', description: 'Записей в журнале: 0' },
         onChange: function () { if (typeof window._lmxDownloadLogs === 'function') window._lmxDownloadLogs(); }
       });
+    }
+    if (!window._lmxLiveHubStatsInstalled) {
+      window._lmxLiveHubStatsInstalled = true;
+      var updateHubLogBadges = function () {
+        if (!document.body || !document.body.classList.contains('settings--open')) return;
+        var vBtn = document.querySelector('.settings-param[data-name="lmx_view_logs_btn"] .settings-param__descr');
+        var dBtn = document.querySelector('.settings-param[data-name="lmx_dl_logs_btn"] .settings-param__descr');
+        if (!vBtn && !dBtn) return;
+        var st = typeof window._lmxGetLogStats === 'function' ? window._lmxGetLogStats() : { total: 0, errors: 0, curTotal: 0, curErrors: 0 };
+        if (window._lmxAssert) window._lmxAssert('CFG_WARN', typeof st.total === 'number', 'Live log stats returned invalid total');
+        if (vBtn) vBtn.textContent = 'Это устройство: записей ' + st.curTotal + ', ошибок/лагов ' + st.curErrors + ' · Всего: ' + st.total;
+        if (dBtn) dBtn.textContent = 'Записей в журнале: ' + st.total + ' (ошибок/лагов: ' + st.errors + ')';
+      };
+      if (Lampa.Settings && Lampa.Settings.listener) {
+        Lampa.Settings.listener.follow('open', function (ev) {
+          if (ev && ev.name === 'lampa_suite_hub') setTimeout(updateHubLogBadges, 30);
+        });
+      }
+      setInterval(updateHubLogBadges, 1500);
     }
     Lampa.SettingsApi.addParam({
       component: 'lampa_suite_hub',
@@ -1998,6 +2060,7 @@
                       nt = a[tt];
                   $ = E(t, d, (1 << nt) - 1) + l[tt], d += nt;
                 }
+
                 var it = y[k(t, d) & Q],
                     et = it >>> 4;
                 it || S(3), d += 15 & it;
@@ -6935,7 +6998,6 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
             watch: watch == elem
           });
         });
-
         return display;
       }
     }]);

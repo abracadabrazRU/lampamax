@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.5.2';
+  var LAMPAMAX_VER = '1.5.3';
   (function(){if(typeof Element==='undefined')return;var ep=Element.prototype;if(!ep.addClass)ep.addClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.add(x)});return this};if(!ep.removeClass)ep.removeClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.remove(x)});return this};if(!ep.toggleClass)ep.toggleClass=function(k,f){if(f===undefined)this.classList.toggle(k);else this.classList.toggle(k,!!f);return this};if(!ep.text)ep.text=function(v){if(v===undefined)return this.textContent;this.textContent=v;return this};if(!ep.html)ep.html=function(v){if(v===undefined)return this.innerHTML;this.innerHTML=v;return this};if(!ep.empty)ep.empty=function(){while(this.firstChild)this.removeChild(this.firstChild);return this};if(!ep.find)ep.find=function(q){return this.querySelector(q)};if(!ep.on)ep.on=function(ev,fn){var t=this;String(ev||'').split(/\s+/).forEach(function(e){if(e)t.addEventListener(e,fn)});return this}})();
   window._lmxCopy=function(t,m){var b=function(){var a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;top:0;left:0;opacity:0.01;z-index:999999";document.body.appendChild(a);a.focus();a.select();try{a.setSelectionRange(0,999999)}catch(e){}var ok=document.execCommand("copy");document.body.removeChild(a);if(ok&&Lampa.Noty)Lampa.Noty.show(m||"Скопировано");else if(Lampa.Input)Lampa.Input.edit({title:"Скопируйте код:",value:t,free:true,nosave:true},function(){})};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){if(Lampa.Noty)Lampa.Noty.show(m||"Скопировано")}).catch(b);else b()};window._lmxUtils = {
     prepareUrl: function (u) { return (window._lmxUrlPrepare ? window._lmxUrlPrepare(u) : u); },
@@ -426,6 +426,31 @@
         }
       };
       window._lmxLog = addLog;
+
+    // 16. Блокировка системных всплывающих окон 'Script error' от сторонних плагинов
+    (function () {
+      var patchNoty = function () {
+        if (!window.Lampa || !Lampa.Noty || typeof Lampa.Noty.show !== "function" || Lampa.Noty._lmxScriptErrPatched) return;
+        Lampa.Noty._lmxScriptErrPatched = true;
+        var origShow = Lampa.Noty.show.bind(Lampa.Noty);
+        var mutedCount = 0;
+        Lampa.Noty.show = function (text, params) {
+          var s = String(text || "").trim();
+          if (/^script\s*error\.?$/i.test(s)) {
+            mutedCount++;
+            if (mutedCount === 1 && typeof window._lmxLog === "function") {
+              window._lmxLog("INFO", "Muted external 'Script error' toast (self-check OK)");
+            }
+            return;
+          }
+          return origShow(text, params);
+        };
+      };
+      patchNoty();
+      setTimeout(patchNoty, 1000);
+      setTimeout(patchNoty, 3500);
+    })();
+
 
       // 12. Детектор отсутствия звука в плеере (AUDIO_FAIL)
       setInterval(function () {

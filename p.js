@@ -2451,8 +2451,8 @@ function LMGunzip(data){var pos=0;var parts=[];
       }
       return Filters.sort(out);
     },
-    isOldCartoons: function(ch){if(ch._ioc!==undefined)return ch._ioc;var n=String(ch.name||''),g=String(ch._group_original||ch.group||'');if(!AutoGroups.kidsRx.test(n.toLowerCase())&&!/детск|мульт|kids|child|cartoon|анимац/i.test(g))return ch._ioc=false;return ch._ioc=/(^|[^а-яёa-z0-9])(ссср|ussr|советск|союзмульт|vhs|вхс|ретро|retro|ностальг|oldschool|old school|old|vintage|винтаж|classic|классик|50s|60s|70s|80s|90s|50-?х|60-?х|70-?х|80-?х|90-?х|80-?е|90-?е|назад в|привет из|в гостях у сказки|ну, погоди|простоквашино|винни-?пух|чебурашк|крокодил гена|леопольд|карлсон|бременск|фитиль|том и джерри|tom and jerry|утиные истории|чип и дейл|мишки гамми|чудеса на виражах|чёрный плащ|черный плащ|скуби-?ду|пчёлка майя|пчелка майя|розовая пантера|смурфик|суперкрошки|тимон и пумба|вуди вудпекер|аладдин|русалочк|101 далматинец|охотники за привидениями|черепашки-?ниндзя|микки маус|дональд дак|багз банни|looney tunes|флинтстоун)($|[^а-яёa-z0-9])/i.test(n);},
-    isRetro: function(ch){if(ch._ir!==undefined)return ch._ir;if(Filters.isOldCartoons(ch))return ch._ir=false;var n=String(ch.name||''),g=String(ch._group_original||ch.group||'');if(!/(^|[^а-яёa-z0-9])(ссср|ussr|советск|мосфильм|ленфильм|киноклассика|ретро|retro)($|[^а-яёa-z0-9])/i.test(n)&&(AutoGroups.kidsRx.test(n.toLowerCase())||/детск|мульт|kids|child|cartoon|анимац/i.test(g)||/(202[0-9]|новинк|премьер|^радио |\bfm\b)/i.test(n)))return ch._ir=false;return ch._ir=/(^|[^а-яёa-z0-9])(ссср|ussr|советск|мосфильм|ленфильм|одесск|горького|рижск|беларусьфильм|довженко|свердловск|грузия-?фильм|узбекфильм|казахфильм|госфильмофонд|золотой фонд|золотая коллекция|киноклассика|киноплёнк|кинопленк|старый телевизор|vhs|вхс|ретро|retro|ностальг|oldschool|old school|old|vintage|винтаж|classic|классик|машина времени|далекое и близкое|ля-?минор|мелодия|xx век|20 век|50s|60s|70s|80s|90s|50-?х|60-?х|70-?х|80-?х|90-?х|80-?е|90-?е|назад в|привет из|крутые 90|лихие 90|родом из|сделано в|1941|1945|каламбур|маски шоу|городок|аншлаг|кривое зеркало|фитиль|гайдай|рязанов|данелия|тарковск|меньшов|луи де фюнес|пьер ришар|бельмондо|ален делон|чаплин|высоцкий|цой|день победы|наша победа|шлягер|магнитофон|граммофон|дискотека 70|дискотека 80|дискотека 90|супердискотека|хит 80|хит 90)($|[^а-яёa-z0-9])/i.test(n)||/(^|[^а-яёa-z0-9])(ссср|ussr|ретро|retro|ностальг|vhs|советск|классик|старое кино|архив|эра vhs)($|[^а-яёa-z0-9])/i.test(g);},
+    isOldCartoons: function(ch){if(ch._ioc!==undefined)return ch._ioc;var n=String(ch.name||''),g=String(ch._group_original||ch.group||'');if(!AutoGroups.kidsRx.test(n.toLowerCase())&&!/детск|мульт|kids|child|cartoon|анимац|venera/i.test(g)&&!/^venera/i.test(n))return ch._ioc=false;return ch._ioc=/(^|[^а-яёa-z0-9])(ссср|ussr|советск|союзмульт|vhs|вхс|ретро|retro|ностальг|oldschool|old school|old|vintage|винтаж|classic|классик|50s|60s|70s|80s|90s|50-?х|60-?х|70-?х|80-?х|90-?х|80-?е|90-?е|назад в|привет из|в гостях у сказки|ну, погоди|простоквашино|винни-?пух|чебурашк|крокодил гена|леопольд|карлсон|бременск|фитиль|том и джерри|tom and jerry|утиные истории|чип и дейл|мишки гамми|чудеса на виражах|чёрный плащ|черный плащ|скуби-?ду|пчёлка майя|пчелка майя|розовая пантера|смурфик|суперкрошки|тимон и пумба|вуди вудпекер|аладдин|русалочк|101 далматинец|охотники за привидениями|черепашки-?ниндзя|микки маус|дональд дак|багз банни|looney tunes|флинтстоун)($|[^а-яёa-z0-9])/i.test(n);},
+    isRetro: function(ch){if(ch._ir!==undefined)return ch._ir;if(Filters.isOldCartoons(ch))return ch._ir=false;var n=String(ch.name||''),g=String(ch._group_original||ch.group||'');if(!/(^|[^а-яёa-z0-9])(ссср|ussr|советск[а-яё]*|мосфильм|ленфильм|киноклассика|ретро|retro|90-?х|90-?е)($|[^а-яёa-z0-9])/i.test(n)&&(AutoGroups.kidsRx.test(n.toLowerCase())||/детск|мульт|kids|child|cartoon|анимац/i.test(g)||/(202[0-9]|новинк|премьер|^радио |\bfm\b)/i.test(n)))return ch._ir=false;return ch._ir=/(^|[^а-яёa-z0-9])(ссср|ussr|советск|мосфильм|ленфильм|одесск|горького|рижск|беларусьфильм|довженко|свердловск|грузия-?фильм|узбекфильм|казахфильм|госфильмофонд|золотой фонд|золотая коллекция|киноклассика|киноплёнк|кинопленк|старый телевизор|vhs|вхс|ретро|retro|ностальг|oldschool|old school|old|vintage|винтаж|classic|классик|машина времени|далекое и близкое|ля-?минор|мелодия|xx век|20 век|50s|60s|70s|80s|90s|50-?х|60-?х|70-?х|80-?х|90-?х|80-?е|90-?е|назад в|привет из|крутые 90|лихие 90|родом из|сделано в|1941|1945|каламбур|маски шоу|городок|аншлаг|кривое зеркало|фитиль|гайдай|рязанов|данелия|тарковск|меньшов|луи де фюнес|пьер ришар|бельмондо|ален делон|чаплин|высоцкий|цой|день победы|наша победа|шлягер|магнитофон|граммофон|дискотека 70|дискотека 80|дискотека 90|супердискотека|хит 80|хит 90)($|[^а-яёa-z0-9])/i.test(n)||/(^|[^а-яёa-z0-9])(ссср|ussr|ретро|retro|ностальг|vhs|советск|классик|старое кино|архив|эра vhs)($|[^а-яёa-z0-9])/i.test(g);},
     isHD: function isHD(channel) {
       if (HDMark.find(channel)) return true;
       if (channel._dedup_quality === 'uhd' || channel._dedup_quality === 'fhd' || channel._dedup_quality === 'hd') return true;
@@ -2621,7 +2621,7 @@ function LMGunzip(data){var pos=0;var parts=[];
       if (this.rules) return this.rules;
       var rx = this.rx;
       this.rules = [
-        [rx(['^радио ']), 'Музыка'],
+        [rx(['^радио ', 'тнт ?music', 'tnt ?music']), 'Музыка'],
         [rx(['venera.*космос','venera.*подводная одиссея']), 'Познавательные'],
         [rx(['venera.*экстрасенс','liberty (?:занавес|шоу)']), 'Развлекательные'],
         [rx(['venera.*очень странные']), 'Кино и Сериалы'],
@@ -2634,13 +2634,13 @@ function LMGunzip(data){var pos=0;var parts=[];
         [rx(['^start (?:world|air)']), 'Кино и Сериалы'],
         [rx(['^8 канал']), 'Федеральные'],
         [rx(['^bcu ','^cineman','^yosso','^veles','^tviksel','^strahtv','^citrus','^magic ','^eye ','^fresh ','^top ','^pg ','^ms ','^vf ','^mm ','^z!','^box ','^liberty ','^mytv','^vhs-ка','^kion','^start ','^premier(?:$|[^а-яёa-z0-9])','^okko ','^wink','^ivi','^кинопоиск','^kinopoisk','^megogo','^sweet','^sky cinema','^cinemax','^starz','^flx','^k1 ','^k2 ','гарри поттер','властелин колец','звездные войны','форсаж','терминатор','тарантино','гай ричи','нолан','балабанов','гайдай','зал [0-9]+','кинозал']), 'Кинозалы (Авторские)'],
-        [rx(['мульт','мультипликац','анимац','картун','картон','kartoon','детск','дети','детям','карусель','дисней','disney','никелодеон','nickelodeon','cartoon','gulli','boomerang','tiji','аниме','малыш','беби','baby','kids','junior','gametoon','фиксик','смешарик','барбоскин','лунтик','маша и медведь','щенячий','свинка пеппа','три кота','ну, погоди','том и джерри','губка боб','чип и дейл','утиные','союзмульт','ералаш','рыжий','#о!','мультиландия','мультимузыка','киномульт','venera','радость моя','тамыр','шаян','чижик','лёва','типтоп','сказки зайки','в гостях у сказки','капитан фантастика','duck tv','jimjam','nick jr','nicktoons','kinokazka','тооку','кроха','скуби-ду','далматинец','аладдин','вспыш','вуди вудпекер','даша-путешественница','енот','крепыш','леди баг','микки маус','мишки гамми','простоквашино','пчёлка майя','рапунцель','розовая пантера','смурфик','суперкрошки','тимон и пумба']), 'Детские'],
-        [rx(['муз-тв','муз тв','#муз','музык','music','#mtv','шансон','европа плюс','радио','авторадио','дорожное','record','рекорд','dfm','like fm','монте-карло','monte carlo','юмор fm','comedy radio','trace','mezzo','bridge','#маэстро','songtv','lo-?fi','ру\.тв','ru\.tv','жара','mcm','nrj','viva','deluxe','#рок','#rock','#рэп','#rap','#метал','#metal','#хит','#hit','ретро','retro','диско','джаз','jazz','концерт','караоке','курай','maidan','о2тв','страна тв','восток тв','жар птица','plan_b','aiva','1hd','fon music','stingray','v2beat','балет опера','магнитофон','dj set','britney','jackson','modern talking','король и шут','музсоюз','хит-парад','dance tv','deejay','kiss kiss','kronehit','rfm','now 80s']), 'Музыка'],
-        [rx(['матч','футбол','хоккей','бокс','бойцов','борьб','спорт','#кхл','ufc','wwe','boxing','fight','eurosport','сетанта','setanta','теннис','tennis','биатлон','фигурн','гольф','golf','снукер','дартс','geo super','okko','окко','dazn','espn','bein','sky sport','arena sport','удар','#мяч','волейбол','старт','триколор спорт','vip sport','pimple','fint ga','betking','fuel tv','extreme sports','red bull','qazsport','qsport','живи!','живи активно','russian extreme','mma-tv','sportcast','sr sport','be on edge','v sport','vital sport','tivibu','tnt sports','tring sport','trt spor','cytavision','eleven sports','fox sports','magenta sport','nova sport','spor smart','canal 11','liverpool','benfica']), 'Спорт'],
-        [rx(['кино','фильм','movie','cinema','сериал','синема','tv1000','kino','рязанов','ностальг','amedia','viju','hbo','netflix','marvel','#dc','\.black','\.red','\.sci-fi','4ever','9-1-1','bollywood','detectivejam','familyjam','#fan','flixsnip','#fx','hd media','hollywood','now series','saga tv','scream','shot tv','start air','sumiko','trash','ultra hd cinema','vesna','viasat','fox','paramount','syfy','sony','universal','amc','mgm','spike','блокбастер','госфильмофонд','день победы','дом кино','дорама','душевное','еврокино','иллюзион','индийское','#индия','камеди','кинеко','кион хит','комедийное','#комедия','лавстори','любимое','мир сериала','мосфильм','мужское','наше hd','наше мужское','наше новое','#нст','нтв хит','остросюжетное','победа','премиальное','про любовь','родное кино','романтичное','русский бестселлер','русский детектив','русский иллюзион','русский роман','сапфир','советская киноклассика','страшное','тв 21','твое тв','феникс плюс','хит hd','шокирующее']), 'Кино и Сериалы'],
+        [rx(['мульт','мультипликац','пингвин лоло','уникум','анимац','картун','картон','kartoon','детск','дети','детям','карусель','дисней','disney','никелодеон','nickelodeon','cartoon','gulli','boomerang','tiji','аниме','малыш','беби','baby','kids','junior','gametoon','фиксик','смешарик','барбоскин','лунтик','маша и медведь','щенячий','свинка пеппа','три кота','ну, погоди','том и джерри','губка боб','чип и дейл','утиные','союзмульт','ералаш','рыжий','#о!','мультиландия','мультимузыка','киномульт','venera','радость моя','тамыр','шаян','чижик','лёва','типтоп','сказки зайки','в гостях у сказки','капитан фантастика','duck tv','jimjam','nick jr','nicktoons','kinokazka','тооку','кроха','скуби-ду','далматинец','аладдин','вспыш','вуди вудпекер','даша-путешественница','енот','крепыш','леди баг','микки маус','мишки гамми','простоквашино','пчёлка майя','рапунцель','розовая пантера','смурфик','суперкрошки','тимон и пумба']), 'Детские'],
+        [rx(['муз-тв','муз тв','#муз','музык','music','#mtv','шансон','ля-?минор','европа плюс','радио','авторадио','дорожное','record','рекорд','dfm','like fm','монте-карло','monte carlo','юмор fm','comedy radio','trace','mezzo','bridge','#маэстро','songtv','lo-?fi','ру\.тв','ru\.tv','жара','mcm','nrj','viva','deluxe','#рок','#rock','#рэп','#rap','#метал','#metal','#хит','#hit','ретро','retro','диско','джаз','jazz','концерт','караоке','курай','maidan','о2тв','страна тв','восток тв','жар птица','plan_b','aiva','1hd','fon music','stingray','v2beat','балет опера','магнитофон','dj set','britney','jackson','modern talking','король и шут','музсоюз','хит-парад','dance tv','deejay','kiss kiss','kronehit','rfm','now 80s']), 'Музыка'],
+        [rx(['матч','футбол','хоккей','конный мир','motorsport','моторспорт','бокс','бойцов','борьб','спорт','#кхл','ufc','wwe','boxing','fight','eurosport','сетанта','setanta','теннис','tennis','биатлон','фигурн','гольф','golf','снукер','дартс','geo super','okko','окко','dazn','espn','bein','sky sport','arena sport','удар','#мяч','волейбол','старт','триколор спорт','vip sport','pimple','fint ga','betking','fuel tv','extreme sports','red bull','qazsport','qsport','живи!','живи активно','russian extreme','mma-tv','sportcast','sr sport','be on edge','v sport','vital sport','tivibu','tnt sports','tring sport','trt spor','cytavision','eleven sports','fox sports','magenta sport','nova sport','spor smart','canal 11','liverpool','benfica']), 'Спорт'],
+        [rx(['кино','фильм','movie','cinema','сериал','синема','tv1000','kino','рязанов','ностальг','amedia','#a1','#a2','viju','hbo','netflix','marvel','#dc','\.black','\.red','\.sci-fi','4ever','9-1-1','bollywood','detectivejam','familyjam','#fan','flixsnip','#fx','hd media','hollywood','now series','saga tv','scream','shot tv','start air','sumiko','trash','ultra hd cinema','vesna','viasat','fox','paramount','syfy','sony','universal','amc','mgm','spike','блокбастер','госфильмофонд','день победы','дом кино','дорама','душевное','еврокино','иллюзион','индийское','#индия','камеди','кинеко','кион хит','комедийное','#комедия','лавстори','любимое','мир сериала','мосфильм','мужское','наше hd','наше мужское','наше новое','#нст','нтв хит','остросюжетное','победа','премиальное','про любовь','родное кино','романтичное','русский бестселлер','русский детектив','русский иллюзион','русский роман','сапфир','советская киноклассика','страшное','тв 21','твое тв','феникс плюс','хит hd','шокирующее']), 'Кино и Сериалы'],
         [rx(['da vinci','вегетариан','космическ','психолог','здоров','загородн','#успех','кто есть кто','#патриот','#ратник','мир вокруг','#орел и решка','драйв','#арсенал','зоопарк','аппетит','журнал','#повар','rt ?док','rt ?doc','discovery','nat ?geo','national geo','animal planet','истори','наук','познан','знани','365 дней','техно','техник','#охот','рыбал','кулинар','готовим','усадьба','#дача','#авто','путешеств','travel','вокруг света','планета','загадки','тайн','природ','животн','explor','documentar','мода','#еда','вкусн','оружие','стройк','егэ','бобёр','бобер','дикий','дикая','моя планета','моя стихия','поехали','телекафе','точка отрыва','tlc','hgtv','investigation','океан','нано','terra','museum','food','outdoor','вопросы и ответы','глазами туриста','диалоги о рыбалке','доктор','домашние животные','зоо тв','криминальное','кто куда','мужской','наша сибирь','наша тема','пёс и ко','про бизнес','ржд тв','т24','тбв','точка\.рф','трофей','успех','big planet','curiosity','english class','english club','fashion','home 4k','love nature','#nano','rtg','sea tv','univer tv','world fashion','#арт','большая азия','#вкус','#время','калейдоскоп','конгресс тв','#кухня','#легенда','#мама','наше наследие','нтв право','нтв стиль','первый российский национальный','#тайна']), 'Познавательные'],
-        [rx(['рбк','извести','вести','вестник','news','новост','cnn','bbc','#dw','deutsche welle','france 24','al ?jazeera','дождь','деловой','бизнес','business','bloomberg','информ','rtvi','настоящее время','лдпр','красная линия','#вместе-?рф','москва 24','euronews','cgtn','nhk','центральное телевидение','крик тв','#rt','инфоканал','ртр планета']), 'Новостные'],
-        [rx(['#че','#ю','2x2','#тв ?-?3','#тнт4','пятниц','#суббота','юмор','шоу','позитив','сарафан','смех','анекдот','прикол','#квн','каламбур','маски шоу','уральские пельмени','однажды в россии','баня','ключ','солнце','театр','лапки live','женский журнал','большой эфир','продвижение','gags','dtx','epic','luxury','myzen','quadro','зал суда','перец','плюс/минус 16','ю тв']), 'Развлекательные'],
+        [rx(['рбк','извести','соловь[её]в ?live','вести','вестник','news','новост','cnn','bbc','#dw','deutsche welle','france 24','al ?jazeera','дождь','деловой','бизнес','business','bloomberg','информ','rtvi','настоящее время','лдпр','красная линия','#вместе-?рф','москва 24','euronews','cgtn','nhk','центральное телевидение','крик тв','#rt','инфоканал','ртр планета']), 'Новостные'],
+        [rx(['#че','#ю','#супер','2x2','#тв ?-?3','#тнт4','пятниц','#суббота','юмор','шоу','позитив','сарафан','смех','анекдот','прикол','#квн','каламбур','маски шоу','уральские пельмени','однажды в россии','баня','ключ','солнце','театр','лапки live','женский журнал','большой эфир','продвижение','gags','dtx','epic','luxury','myzen','quadro','зал суда','перец','плюс/минус 16','ю тв']), 'Развлекательные'],
         [rx(['спас','#союз','никея','православ','христиан','церков','псалм','молитв','gospel','ewtn','#cbn','радонеж','#вера','#бог','коран','мусульман','намаз','мечет','islam','#собор','#храм','#надежда','хузур','#открытый мир','gnc']), 'Религиозные'],
         [rx(['#первый','#россия','#нтв','#тнт(?! ?4)','#рен ?тв','ren ?tv','#пятый','#звезда','#стс','домашний','#мир','твц','#тв ?-?ц','#отр','культура','#тв ?центр','санкт','ртр']), 'Федеральные'],
         [rx(['архыз','мурманск','кубан','#дон','тверь','вятка','саратов','волгоград','приморь','крым','севастопол','белгород','липецк','#тула','рязан(?!ов)','пермь','челябинск','красноярск','иркутск','владивосток','воронеж','#орел(?! и решка)','брянск','тамбов','курск','смоленск','псков','новгород','хабаровск','#омск','#томск','тюмень','новосибирск','краснодар','#ростов','самар','#уфа','башкир','татар','#чуваш','мордов','#коми','якут','камчатк','сахалин','#амур','#алтай','бурят','калмык','дагестан','чечн','ингуш','кабардин','осет','адыг','карача','карел','архангельск','вологод','череповец','костром','ярослав','иваново','владимир(?! vysotsk|аский)','нижний новгород','казан','екатеринбург','магнитогорск','сургут','ханты','ямал','оренбург','урган','ульяновск','пенз','#киров','сыктывкар','ставропол','астрахан','#обл','области','регион','губерни','местн','городск','#город','тв-ком','тв ком','аист','#360','360°','#бст','#бтк','#отв','#твк','прима','точка тв']), 'Региональные']
@@ -2739,7 +2739,7 @@ function LMGunzip(data){var pos=0;var parts=[];
       'Кино и Сериалы': {
         order: ['Премиум и Новинки', 'Зарубежное и Жанровое кино', 'Российские сериалы, Дорамы и Азия'],
         fn: function(n, o) {
-          if (/(amedia|viju\+|кинопремьера|кинохит|киномикс|дом кино премиум|киносемья|киносвидание|кинокомедия|киносерия|киноужас|шокирующее|остросюжетное|романтичное|комедийное|start air|start world|ultra hd cinema|кино uhd|премиальное|кион хит|vip premiere|vip megahit|vip comedy|vip serial)/i.test(n)) return 'Премиум и Новинки';
+          if (/(amedia|a1|a2|viju\+|кинопремьера|кинохит|киномикс|дом кино премиум|киносемья|киносвидание|кинокомедия|киносерия|киноужас|шокирующее|остросюжетное|романтичное|комедийное|start air|start world|ultra hd cinema|кино uhd|премиальное|кион хит|vip premiere|vip megahit|vip comedy|vip serial)/i.test(n)) return 'Премиум и Новинки';
           if (/(русск|наше |дом кино|нтв сериал|нтв хит|мир сериала|дорама|сапфир|кинеко|инди|болливуд|bollywood|зи тв|zee|феникс плюс|родное кино|любимое|душевное|романтичное|лавстори|про любовь)/i.test(n)) return 'Российские сериалы, Дорамы и Азия';
           return 'Зарубежное и Жанровое кино';
         }
@@ -2760,7 +2760,7 @@ function LMGunzip(data){var pos=0;var parts=[];
         order: ['Малышам (0+)', 'Детям и Семейные (6+)', 'Взрослая анимация и Аниме (16+)'],
         fn: function(n, o) {
           if (/(anime|аниме|бивис|гриффины|family guy|рик и морти|симпсоны|simpsons|южный парк|south park|футурама|американский папаша|2x2)/i.test(n)) return 'Взрослая анимация и Аниме (16+)';
-          if (/(baby|беби|бэби|малыш|кроха|лёва|лева|tiji|nick jr|jimjam|duck tv|три кота|свинка пеппа|peppa|фиксик|маша и медведь|барбоскин|смешарик|ми-ми-мишки|мини-мишки|вспыш|щенячий|крепыш|даша-путешеств|енот|лунтик|синий трактор|типтоп|чижик|радость моя|пчёлка майя|пчелка майя|сказки зайки)/i.test(n)) return 'Малышам (0+)';
+          if (/(baby|беби|бэби|малыш|кроха|лёва|лева|tiji|nick jr|jimjam|duck tv|три кота|свинка пеппа|peppa|панда и антилопа|фиксик|маша и медведь|барбоскин|смешарик|ми-ми-мишки|мини-мишки|вспыш|щенячий|крепыш|даша-путешеств|енот|лунтик|синий трактор|типтоп|чижик|радость моя|пчёлка майя|пчелка майя|сказки зайки)/i.test(n)) return 'Малышам (0+)';
           return 'Детям и Семейные (6+)';
         }
       },
@@ -7633,45 +7633,121 @@ Lampa.Component.add('iptv', Component);
   function installPlayerFallbackHelper() {
     if (window._lmxPlayerHelperInstalled) return;
     window._lmxPlayerHelperInstalled = true;
-    var curPlayUrl = '', curPlayTitle = '', lastErrTs = 0, extLaunching = false;
-    if (Lampa.Player && Lampa.Player.listener) {
-      Lampa.Player.listener.follow('start', function (d) { curPlayUrl = (d && d.url) ? String(d.url) : ''; curPlayTitle = (d && d.title) ? String(d.title) : 'Видео'; });
-      var blkTimer = null; Lampa.Player.listener.follow('start', function () { if (blkTimer) clearInterval(blkTimer); blkTimer = setInterval(function () { if (document.hidden || !document.querySelector('.player') || Lampa.Storage.get('suite_autopilot', true) === false) return; var v = document.querySelector('.player video'); if (v && !v._lmxBlackChecked && !v.paused && v.readyState >= 2 && v.currentTime > 1.2) { v._lmxBlackChecked = true; clearInterval(blkTimer); blkTimer = null; if ((v.videoWidth === 0 || v.videoHeight === 0) && !/radio|радио|fm|аудио|audio/i.test(curPlayTitle)) { window._lmxForceExtPlayer = true; var actCh = window._iptvActiveChannels; if (actCh && actCh._switchBackup && actCh._switchBackup('🖤 Чёрный экран — переход на ')) { window._lmxForceExtPlayer = false; return; } if (Lampa.Player && Lampa.Player.listener) Lampa.Player.listener.send('error', {}); } } }, 2000); }); Lampa.Player.listener.follow('destroy', function () { if (blkTimer) { clearInterval(blkTimer); blkTimer = null; } });
-      Lampa.Player.listener.follow('error', function () {
-        if (extLaunching || Lampa.Storage.get('suite_autopilot', true) === false || !curPlayUrl || Date.now() - lastErrTs < 4000) return;
-        var actCh = window._iptvActiveChannels;
-        if (!window._lmxForceExtPlayer && actCh && actCh._current_playing_orig && window._lmxUtils.hasMerged(actCh._current_playing_orig)) return;
-        window._lmxForceExtPlayer = false;
-        lastErrTs = Date.now();
-        var ua = navigator.userAgent || '', isAnd = /Android/i.test(ua), isMac = /Macintosh|Mac OS X/i.test(ua), isIOS = /iPhone|iPad|iPod/i.test(ua);
-        if (Lampa.Noty) Lampa.Noty.show('⚡ Кодек не поддерживается — открываем во внешнем плеере со списком каналов...');
+    var curPlayUrl = '', curPlayTitle = '', lastErrTs = 0, extLaunching = false, blkTimer = null, boundVid = null;
+
+    function triggerExternalFallback(reason) {
+      if (extLaunching || Lampa.Storage.get('suite_autopilot', true) === false || !curPlayUrl || Date.now() - lastErrTs < 3500) return;
+      var actCh = window._iptvActiveChannels;
+      if (!window._lmxForceExtPlayer && actCh && typeof actCh._switchBackup === 'function') {
+        if (actCh._switchBackup(reason || '⚡ Переключение на резерв: ')) return;
+      }
+      window._lmxForceExtPlayer = false;
+      lastErrTs = Date.now();
+      var ua = navigator.userAgent || '';
+      var isAnd = /Android/i.test(ua);
+      var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+      var isMac = !isIOS && /Macintosh|Mac OS X/i.test(ua);
+      if (window._lmxUtils.isTV() && !isAnd) {
+        if (actCh && typeof actCh._switchBackup === 'function' && actCh._switchBackup('⚠️ 4K/HEVC не поддерживается ТВ — переход на ')) return;
+        if (Lampa.Noty) Lampa.Noty.show('⚠️ Кодек 4K/HEVC не поддерживается ТВ (нет HD-версии)');
         if (Lampa.Player && typeof Lampa.Player.close === 'function') Lampa.Player.close();
-        if (window._lmxUtils.isTV() && !isAnd) { if (Lampa.Noty) Lampa.Noty.show('⚠️ Кодек не поддерживается ТВ — переключите на следующий канал'); return; }
-        var actChObj = window._iptvActiveChannels, orderedChs = [];
-        if (actChObj && actChObj.icons && Array.isArray(actChObj.icons.icons_clone) && actChObj.icons.icons_clone.length > 1) {
-          var allChs = actChObj.icons.icons_clone, curI = typeof window._iptvCurChannelIdx === 'number' ? window._iptvCurChannelIdx : 0;
-          orderedChs = allChs.slice(curI).concat(allChs.slice(0, curI)).slice(0, 200);
-        }
-        var targetPlayUrl = curPlayUrl;
-        if (isAnd) {
-          try { var cu = curPlayUrl.replace(/^https?:\/\//i, ''), sc = curPlayUrl.indexOf('https://') === 0 ? 'https' : 'http', ex = ''; if (orderedChs.length > 1) { var uA = [], nA = []; for (var ai = 0; ai < orderedChs.length; ai++) { if (orderedChs[ai] && orderedChs[ai].url) { uA.push(window._lmxUtils.prepareUrl(orderedChs[ai].url)); nA.push(window._lmxUtils.clearName(orderedChs[ai].name || 'Канал')); } } ex = ';S.video_list=' + encodeURIComponent(JSON.stringify(uA)) + ';S.video_list.name=' + encodeURIComponent(JSON.stringify(nA)); } window.location.href = 'intent://' + cu + '#Intent;scheme=' + sc + ';type=video/*;S.title=' + encodeURIComponent(curPlayTitle) + ex + ';end'; } catch (e) {}
-        } else {
-          var enc = encodeURIComponent(targetPlayUrl);
-          var players = isMac ? [{ id: 'iina', name: 'IINA', uri: 'iina://weblink?url=' + enc }, { id: 'infuse', name: 'Infuse', uri: 'infuse://x-callback-url/play?url=' + enc }, { id: 'vlc', name: 'VLC', uri: 'vlc://' + targetPlayUrl }, { id: 'elmedia', name: 'Elmedia', uri: 'elmediaplayer://' + curPlayUrl }] : (isIOS ? [{ id: 'infuse', name: 'Infuse', uri: 'infuse://x-callback-url/play?url=' + enc }, { id: 'vlc', name: 'VLC', uri: 'vlc://' + targetPlayUrl }, { id: 'outplayer', name: 'Outplayer', uri: 'outplayer://' + curPlayUrl }] : [{ id: 'vlc', name: 'VLC', uri: 'vlc://' + targetPlayUrl }, { id: 'pot', name: 'PotPlayer', uri: 'potplayer://' + curPlayUrl }, { id: 'mpv', name: 'mpv', uri: 'mpv://' + curPlayUrl }]);
-          var savedId = ''; try { savedId = localStorage.getItem('lmx_desk_player') || ''; } catch (e) {}
-          if (savedId) players.sort(function (x, y) { return x.id === savedId ? -1 : (y.id === savedId ? 1 : 0); });
-          extLaunching = true; var idx = 0, launched = false, curTryId = "", onBlur = function () { launched = true; if (curTryId) try { localStorage.setItem('lmx_desk_player', curTryId); } catch (e) {} };
-          window.addEventListener('blur', onBlur);
-          var tryNextPlayer = function () {
-            if (launched || idx >= players.length) { extLaunching = false; window.removeEventListener('blur', onBlur); if (!launched) { try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(curPlayUrl); } catch (e) {} if (Lampa.Noty) Lampa.Noty.show('Внешний плеер не найден (ссылка скопирована)'); } return; }
-            var pl = players[idx++]; curTryId = pl.id;
-            if (Lampa.Noty) Lampa.Noty.show('Открываем в ' + pl.name + '...');
+        return;
+      }
+      if (Lampa.Noty) Lampa.Noty.show('⚡ Кодек не поддерживается — открываем во внешнем плеере...');
+      if (Lampa.Player && typeof Lampa.Player.close === 'function') Lampa.Player.close();
+      var actChObj = window._iptvActiveChannels, orderedChs = [];
+      if (actChObj && actChObj.icons && Array.isArray(actChObj.icons.icons_clone) && actChObj.icons.icons_clone.length > 1) {
+        var allChs = actChObj.icons.icons_clone, curI = typeof window._iptvCurChannelIdx === 'number' ? window._iptvCurChannelIdx : 0;
+        orderedChs = allChs.slice(curI).concat(allChs.slice(0, curI)).slice(0, 200);
+      }
+      var targetPlayUrl = curPlayUrl;
+      if (isAnd) {
+        try {
+          var cu = curPlayUrl.replace(/^https?:\/\//i, ''), sc = curPlayUrl.indexOf('https://') === 0 ? 'https' : 'http', ex = '';
+          if (orderedChs.length > 1) {
+            var uA = [], nA = [];
+            for (var ai = 0; ai < orderedChs.length; ai++) {
+              if (orderedChs[ai] && orderedChs[ai].url) {
+                uA.push(window._lmxUtils.prepareUrl(orderedChs[ai].url));
+                nA.push(window._lmxUtils.clearName(orderedChs[ai].name || 'Канал'));
+              }
+            }
+            ex = ';S.video_list=' + encodeURIComponent(JSON.stringify(uA)) + ';S.video_list.name=' + encodeURIComponent(JSON.stringify(nA));
+          }
+          window.location.href = 'intent://' + cu + '#Intent;scheme=' + sc + ';type=video/*;S.title=' + encodeURIComponent(curPlayTitle) + ex + ';end';
+        } catch (e) {}
+      } else {
+        var enc = encodeURIComponent(targetPlayUrl);
+        var players = isMac
+          ? [{ id: 'iina', name: 'IINA', uri: 'iina://weblink?url=' + enc }, { id: 'infuse', name: 'Infuse', uri: 'infuse://x-callback-url/play?url=' + enc }, { id: 'vlc', name: 'VLC', uri: 'vlc://' + targetPlayUrl }, { id: 'elmedia', name: 'Elmedia', uri: 'elmediaplayer://' + curPlayUrl }]
+          : (isIOS
+            ? [{ id: 'infuse', name: 'Infuse', uri: 'infuse://x-callback-url/play?url=' + enc }, { id: 'vlc', name: 'VLC', uri: 'vlc-x-callback://x-callback-url/stream?url=' + enc }, { id: 'outplayer', name: 'Outplayer', uri: 'outplayer://' + curPlayUrl }]
+            : [{ id: 'vlc', name: 'VLC', uri: 'vlc://' + targetPlayUrl }, { id: 'pot', name: 'PotPlayer', uri: 'potplayer://' + curPlayUrl }, { id: 'mpv', name: 'mpv', uri: 'mpv://' + curPlayUrl }]);
+        var savedId = ''; try { savedId = localStorage.getItem('lmx_desk_player') || ''; } catch (e) {}
+        if (savedId) players.sort(function (x, y) { return x.id === savedId ? -1 : (y.id === savedId ? 1 : 0); });
+        extLaunching = true; var idx = 0, launched = false, curTryId = '', onBlur = function () { launched = true; if (curTryId) try { localStorage.setItem('lmx_desk_player', curTryId); } catch (e) {} };
+        window.addEventListener('blur', onBlur);
+        var tryNextPlayer = function () {
+          if (launched || idx >= players.length) {
+            extLaunching = false; window.removeEventListener('blur', onBlur);
+            if (!launched) {
+              try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(curPlayUrl); } catch (e) {}
+              if (Lampa.Noty) Lampa.Noty.show('Внешний плеер не найден (ссылка скопирована в буфер)');
+            }
+            return;
+          }
+          var pl = players[idx++]; curTryId = pl.id;
+          if (Lampa.Noty) Lampa.Noty.show('Открываем в ' + pl.name + '...');
+          if (isIOS) {
+            try { window.location.href = pl.uri; } catch (e) {}
+            setTimeout(tryNextPlayer, 1100);
+          } else {
             var ifr = document.createElement('iframe'); ifr.style.display = 'none'; ifr.src = pl.uri; document.body.appendChild(ifr);
             setTimeout(function () { try { ifr.remove(); } catch (e) {} tryNextPlayer(); }, 950);
-          };
-          tryNextPlayer();
-        }
+          }
+        };
+        tryNextPlayer();
+      }
+    }
+
+    if (Lampa.Player && Lampa.Player.listener) {
+      Lampa.Player.listener.follow('start', function (d) {
+        curPlayUrl = (d && d.url) ? String(d.url) : '';
+        curPlayTitle = (d && d.title) ? String(d.title) : 'Видео';
+        boundVid = null;
+        if (blkTimer) clearInterval(blkTimer);
+        var startTs = Date.now(), is4K = /(4k|uhd|hdr|2160)/i.test(curPlayTitle);
+        blkTimer = setInterval(function () {
+          if (document.hidden || !document.querySelector('.player') || Lampa.Storage.get('suite_autopilot', true) === false) return;
+          var v = document.querySelector('.player video');
+          if (!v) return;
+          if (boundVid !== v) {
+            boundVid = v;
+            v.addEventListener('error', function () {
+              if (v.error && (v.error.code === 3 || v.error.code === 4)) {
+                window._lmxForceExtPlayer = true;
+                triggerExternalFallback('⚡ Кодек не поддерживается — ');
+              }
+            });
+          }
+          if (v.error && (v.error.code === 3 || v.error.code === 4)) {
+            clearInterval(blkTimer); blkTimer = null;
+            window._lmxForceExtPlayer = true;
+            triggerExternalFallback('⚡ Кодек не поддерживается — ');
+            return;
+          }
+          var isAudioCh = /radio|радио|fm|аудио|audio/i.test(curPlayTitle);
+          var hasAudioOnly = (v.currentTime > 0.6 || (typeof v.webkitAudioDecodedByteCount === 'number' && v.webkitAudioDecodedByteCount > 4096)) && (v.videoWidth === 0 || v.videoHeight === 0);
+          var stalled4K = is4K && (Date.now() - startTs > 4500) && v.currentTime === 0 && v.readyState <= 2;
+          if ((hasAudioOnly || stalled4K) && !isAudioCh) {
+            clearInterval(blkTimer); blkTimer = null;
+            window._lmxForceExtPlayer = true;
+            triggerExternalFallback('🖤 Нет видеопотока (HEVC) — ');
+          }
+        }, 1200);
       });
+      Lampa.Player.listener.follow('destroy', function () { if (blkTimer) { clearInterval(blkTimer); blkTimer = null; } boundVid = null; });
+      Lampa.Player.listener.follow('error', function () { triggerExternalFallback('⚡ Ошибка потока — '); });
     }
   }
   setTimeout(installPlayerFallbackHelper, 1500);

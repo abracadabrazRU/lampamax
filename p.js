@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.5.6';
+  var LAMPAMAX_VER = '1.5.7';
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
     if (/^script\s*error\.?$/i.test(msg) && !(ev && ev.filename)) {
@@ -5666,6 +5666,15 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           if (!account.token || !account.profile) return reject(Lampa.Lang.translate('account_login_failed'));
           var upload = function upload(str) {
             try {
+              str = String(str || '').replace(/^(#EXTINF:[^,\r\n]*,)(.+)$/gm, function (_, pref, cname) {
+                var clean = cname
+                  .replace(/\s*\([^)]*\)\s*/g, ' ')
+                  .replace(/\b(?:orig|original|hdr|hevc|h265|50fps|60fps|50|60|raw|old|ua|us|uk|tr|de|pl|es|it|pt|rs|gr|kz|pk|cn|jp|fr|nl|se|hu|cz|ro|bg|az|am|by)\b/gi, ' ')
+                  .replace(/\s+/g, ' ')
+                  .trim();
+                return pref + (clean || cname);
+              });
+              if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'CUB EPG: normalized channel names for CUB matching');
               var file;
               try {
                 file = new File([str], "playlist.m3u", { type: "text/plain" });
@@ -5825,8 +5834,15 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               'none': 0
             };
             var cubAuto = data.custom && Compat.logged() && (!params._cub_try || Date.now() - params._cub_try > 60 * 60 * 1000);
-            var hasIds = playlist && playlist.playlist && Array.isArray(playlist.playlist.channels) && playlist.playlist.channels.some(function (c) { return !!c.id; });
-            var needCubIds = !hasIds && params.loading !== 'lampa' && Compat.logged();
+            var idCnt = (playlist && playlist.playlist && Array.isArray(playlist.playlist.channels)) ? playlist.playlist.channels.filter(function (c) { return !!c.id; }).length : 0;
+            var totalCnt = (playlist && playlist.playlist && Array.isArray(playlist.playlist.channels)) ? playlist.playlist.channels.length : 0;
+            var epgVerOk = false;
+            try { epgVerOk = localStorage.getItem('lmx_cub_epg_v157_' + id) === '1'; } catch (e) {}
+            if (!epgVerOk && Compat.logged()) {
+              try { localStorage.setItem('lmx_cub_epg_v157_' + id, '1'); } catch (e) {}
+              if (params) params._cub_try = 0;
+            }
+            var needCubIds = (!epgVerOk || (totalCnt > 20 && idCnt < Math.min(10, Math.floor(totalCnt * 0.1)))) && params.loading !== 'lampa' && Compat.logged();
             if (!needCubIds && !cubAuto && (params.update_time + (time[params.update] || 0) > Date.now() || params.update == 'none')) return resolve(playlist);
           }
           var secuses = function secuses(result) { if (result && result.epg_url) LMXGuide.auto(result.epg_url);
@@ -5889,6 +5905,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               if (names.indexOf(rn0) < 0) names.unshift(rn0);
               try {
                 var cln = (window._lmxUtils && window._lmxUtils.clearName) ? window._lmxUtils.clearName(raw_name) : String(raw_name).replace(/ hd$| hd |\.hd| sd /gi, ' ').trim();
+                cln = String(cln || '').replace(/\b(?:orig|original|fhd|uhd|hdr|4k|hdtv|hd|sd|50|60)\b/gi, ' ').replace(/\s+/g, ' ').trim();
                 if (cln) {
                   var rn1 = String(cln).toLowerCase();
                   if (names.indexOf(rn1) < 0) names.unshift(rn1);
@@ -7981,7 +7998,6 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           default:
             return false;
         }
-
         if (newUrl.indexOf('${') < 0) return this.catchupUrl(newUrl, 'shift');
         return newUrl;
       }
@@ -7998,6 +8014,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
       this.original = channel.original;
       this.html = document.createElement('div');
     }
+
     _createClass(HUDMenu, [{
       key: "create",
       value: function create() {

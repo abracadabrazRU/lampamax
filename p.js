@@ -611,10 +611,7 @@ function LMGunzip(data){var pos=0;var parts=[];
     Guide.status = s;
     try { Lampa.Storage.set('iptv_guide_status', s); } catch (e) {}
   }
-  var DEFAULT_SOURCES = [
-    'https://iptvx.one/EPG/epg_lite.xml.gz',
-    'http://teleguide.info/download/new3/xmltv.xml.gz'
-  ];
+  var DEFAULT_SOURCES = ['https://iptvx.one', 'https://it999.ru', 'http://teleguide.info'];
   function collectSources() {
     var list = [], seen = {};
     function add(u) {
@@ -697,8 +694,12 @@ function LMGunzip(data){var pos=0;var parts=[];
   }
   function writeData(parsed) {
     return new Promise(function (resolve) {
-      var _lmxdb = window._lmxIptvDB;
-      if (!_lmxdb || typeof _lmxdb.rewriteData !== 'function') return resolve(false);
+      var waitDb = function (tries) {
+        var _lmxdb = window._lmxIptvDB;
+        if ((!_lmxdb || !_lmxdb.db) && tries > 0) {
+          return setTimeout(function () { waitDb(tries - 1); }, 300);
+        }
+        if (!_lmxdb || typeof _lmxdb.rewriteData !== 'function') return resolve(false);
       var jobs = [], nm, pid;
       for (nm in parsed.chans) {
         (function (k) {
@@ -711,6 +712,8 @@ function LMGunzip(data){var pos=0;var parts=[];
         })(pid);
       }
       Promise.all(jobs).then(function () { resolve(true); }, function () { resolve(true); });
+      };
+      waitDb(25);
     });
   }
   Guide.update = function (force) {
@@ -811,7 +814,7 @@ function LMGunzip(data){var pos=0;var parts=[];
     initSettings();
     try {
       var last = Lampa.Storage.get('iptv_guide_time', 0);
-      if (Date.now() - last > DAY) setTimeout(function () { Guide.update(); }, 6000);
+      if (Date.now() - last > DAY && (!window.Lampa || !Lampa.Account || !Lampa.Account.logged || !Lampa.Account.logged())) setTimeout(function () { Guide.update(); }, 4000);
       Guide._timer = setInterval(function () { if (document.hidden) return; Guide.update(); }, 3600000);
     } catch (e) {}
   }
@@ -2623,14 +2626,14 @@ function LMGunzip(data){var pos=0;var parts=[];
         [rx(['venera.*экстрасенс','liberty (?:занавес|шоу)']), 'Развлекательные'],
         [rx(['venera.*очень странные']), 'Кино и Сериалы'],
         [rx(['(?:venera|cineman|mm|liberty).*(?:бивис|гриффины|family guy|рик и морти|южный парк|south park)']), 'Детские'],
-        [rx(['^(?:box|vf|liberty|mytv|veles|yosso|ms|citrus|magic|mm) .*(?:anime|аниме|kids|disney|дисней|toons|animated|cartoon|мульт)']), 'Детские'],
+        [rx(['^(?:box|vf|liberty|mytv|veles|yosso|ms|citrus|magic|mm) .*(?:anime|аниме|kids|disney|дисней|toons|animated|cartoon|мульт|малыш|скуби-ду)']), 'Детские'],
         [rx(['^(?:box|vf|z!|tviksel|veles|yosso|mm|liberty)\s*.*(?:music|музык|rock|рок|rap|рэп|metal|metall|шансон|караоке|dj set|relax|хит-парад|балет опера|поп-музык|диско)|^box lo-fi']), 'Музыка'],
         [rx(['^(?:box|strahtv|bcu|mm|vf|liberty|veles|yosso|cineman) .*(?:sport|спорт|mma|wwe|ufc|бокс|футбол|хоккей|be on edge)']), 'Спорт'],
         [rx(['^(?:box|vf|mm|z!|yosso|vhs-ка|bcu|liberty|cineman)\s*.*(?:авто|autotrend|охота|рыбалка|стройка|повар|gurman|food|еда|кулинар|путешеств|travel|наука|science|истори|history|космос|открытия|макромир|мегамир|микромир|nature|природ|животн|military|biography|translation|научпоп|фитнес)']), 'Познавательные'],
         [rx(['^vf (?:кухня|баня)$']), 'Развлекательные'],
-        [rx(['^start world']), 'Кино и Сериалы'],
+        [rx(['^start (?:world|air)']), 'Кино и Сериалы'],
         [rx(['^8 канал']), 'Федеральные'],
-        [rx(['^bcu ','^cineman','^yosso','^veles','^tviksel','^strahtv','^citrus','^magic ','^eye ','^fresh ','^top ','^pg ','^ms ','^vf ','^mm ','^z!','^box ','^liberty ','^mytv','^kinojam','^vhs-ка','^kion','^start ','^premier(?:$|[^а-яёa-z0-9])','^okko ','^wink','^ivi','^кинопоиск','^kinopoisk','^megogo','^sweet','^sky cinema','^cinemax','^starz','^flx','^k1 ','^k2 ','гарри поттер','властелин колец','звездные войны','форсаж','терминатор','тарантино','гай ричи','нолан','балабанов','гайдай','зал [0-9]+','кинозал']), 'Кинозалы (Авторские)'],
+        [rx(['^bcu ','^cineman','^yosso','^veles','^tviksel','^strahtv','^citrus','^magic ','^eye ','^fresh ','^top ','^pg ','^ms ','^vf ','^mm ','^z!','^box ','^liberty ','^mytv','^vhs-ка','^kion','^start ','^premier(?:$|[^а-яёa-z0-9])','^okko ','^wink','^ivi','^кинопоиск','^kinopoisk','^megogo','^sweet','^sky cinema','^cinemax','^starz','^flx','^k1 ','^k2 ','гарри поттер','властелин колец','звездные войны','форсаж','терминатор','тарантино','гай ричи','нолан','балабанов','гайдай','зал [0-9]+','кинозал']), 'Кинозалы (Авторские)'],
         [rx(['мульт','мультипликац','анимац','картун','картон','kartoon','детск','дети','детям','карусель','дисней','disney','никелодеон','nickelodeon','cartoon','gulli','boomerang','tiji','аниме','малыш','беби','baby','kids','junior','gametoon','фиксик','смешарик','барбоскин','лунтик','маша и медведь','щенячий','свинка пеппа','три кота','ну, погоди','том и джерри','губка боб','чип и дейл','утиные','союзмульт','ералаш','рыжий','#о!','мультиландия','мультимузыка','киномульт','venera','радость моя','тамыр','шаян','чижик','лёва','типтоп','сказки зайки','в гостях у сказки','капитан фантастика','duck tv','jimjam','nick jr','nicktoons','kinokazka','тооку','кроха','скуби-ду','далматинец','аладдин','вспыш','вуди вудпекер','даша-путешественница','енот','крепыш','леди баг','микки маус','мишки гамми','простоквашино','пчёлка майя','рапунцель','розовая пантера','смурфик','суперкрошки','тимон и пумба']), 'Детские'],
         [rx(['муз-тв','муз тв','#муз','музык','music','#mtv','шансон','европа плюс','радио','авторадио','дорожное','record','рекорд','dfm','like fm','монте-карло','monte carlo','юмор fm','comedy radio','trace','mezzo','bridge','#маэстро','songtv','lo-?fi','ру\.тв','ru\.tv','жара','mcm','nrj','viva','deluxe','#рок','#rock','#рэп','#rap','#метал','#metal','#хит','#hit','ретро','retro','диско','джаз','jazz','концерт','караоке','курай','maidan','о2тв','страна тв','восток тв','жар птица','plan_b','aiva','1hd','fon music','stingray','v2beat','балет опера','магнитофон','dj set','britney','jackson','modern talking','король и шут','музсоюз','хит-парад','dance tv','deejay','kiss kiss','kronehit','rfm','now 80s']), 'Музыка'],
         [rx(['матч','футбол','хоккей','бокс','бойцов','борьб','спорт','#кхл','ufc','wwe','boxing','fight','eurosport','сетанта','setanta','теннис','tennis','биатлон','фигурн','гольф','golf','снукер','дартс','geo super','okko','окко','dazn','espn','bein','sky sport','arena sport','удар','#мяч','волейбол','старт','триколор спорт','vip sport','pimple','fint ga','betking','fuel tv','extreme sports','red bull','qazsport','qsport','живи!','живи активно','russian extreme','mma-tv','sportcast','sr sport','be on edge','v sport','vital sport','tivibu','tnt sports','tring sport','trt spor','cytavision','eleven sports','fox sports','magenta sport','nova sport','spor smart','canal 11','liverpool','benfica']), 'Спорт'],
@@ -2736,7 +2739,7 @@ function LMGunzip(data){var pos=0;var parts=[];
       'Кино и Сериалы': {
         order: ['Премиум и Новинки', 'Зарубежное и Жанровое кино', 'Российские сериалы, Дорамы и Азия'],
         fn: function(n, o) {
-          if (/(amedia|viju\+|кинопремьера|кинохит|киномикс|дом кино премиум|киносемья|киносвидание|кинокомедия|киносерия|киноужас|шокирующее|остросюжетное|романтичное|комедийное|start air|start world|ultra hd cinema|премиальное|кион хит|vip premiere|vip megahit|vip comedy|vip serial)/i.test(n)) return 'Премиум и Новинки';
+          if (/(amedia|viju\+|кинопремьера|кинохит|киномикс|дом кино премиум|киносемья|киносвидание|кинокомедия|киносерия|киноужас|шокирующее|остросюжетное|романтичное|комедийное|start air|start world|ultra hd cinema|кино uhd|премиальное|кион хит|vip premiere|vip megahit|vip comedy|vip serial)/i.test(n)) return 'Премиум и Новинки';
           if (/(русск|наше |дом кино|нтв сериал|нтв хит|мир сериала|дорама|сапфир|кинеко|инди|болливуд|bollywood|зи тв|zee|феникс плюс|родное кино|любимое|душевное|романтичное|лавстори|про любовь)/i.test(n)) return 'Российские сериалы, Дорамы и Азия';
           return 'Зарубежное и Жанровое кино';
         }
@@ -4206,7 +4209,9 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               'none': 0
             };
             var cubAuto = data.custom && Compat.logged() && (!params._cub_try || Date.now() - params._cub_try > 60 * 60 * 1000);
-            if (!cubAuto && (params.update_time + (time[params.update] || 0) > Date.now() || params.update == 'none')) return resolve(playlist);
+            var hasIds = playlist && playlist.playlist && Array.isArray(playlist.playlist.channels) && playlist.playlist.channels.some(function (c) { return !!c.id; });
+            var needCubIds = !hasIds && params.loading !== 'lampa' && Compat.logged();
+            if (!needCubIds && !cubAuto && (params.update_time + (time[params.update] || 0) > Date.now() || params.update == 'none')) return resolve(playlist);
           }
           var secuses = function secuses(result) { if (result && result.epg_url) LMXGuide.auto(result.epg_url);
             Sync.savePlaylist(id, result);
@@ -4287,7 +4292,10 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
                 } else tryName(ni + 1);
               }, function () { tryName(ni + 1); });
             };
-            tryName(0);
+            var tryNameWithGuide = function () {
+              tryName(0);
+            };
+            tryNameWithGuide();
             return;
           }
           var cid = ids[idx];
@@ -4487,7 +4495,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
                 onBack: _this2.displaySettings.bind(_this2)
               });
             } else {
-              _logoCache = { ok: {}, bad: {}, count: 0 }; try { sessionStorage.removeItem('iptv_bad_logos'); } catch (e) {} window._iptvWarmCache = null; window._iptvLogosBgRunning = false; try { localStorage.removeItem('iptv_sync_playlist_' + _this2.playlist.id); localStorage.removeItem('iptv_sync_params_' + _this2.playlist.id); } catch (se) {} DB.deleteData('playlist', _this2.playlist.id)["finally"](function () {
+              _logoCache = { ok: {}, bad: {}, count: 0 }; try { sessionStorage.removeItem('iptv_bad_logos'); } catch (e) {} window._iptvWarmCache = null; window._iptvLogosBgRunning = false; try { localStorage.removeItem('iptv_sync_playlist_' + _this2.playlist.id); localStorage.removeItem('iptv_sync_params_' + _this2.playlist.id); } catch (se) {} DB.deleteData('params', _this2.playlist.id)["catch"](function () {}); DB.deleteData('playlist', _this2.playlist.id)["finally"](function () {
                 Compat.noty(Lampa.Lang.translate('iptv_cache_clear'));
               });
               Lampa.Controller.toggle('content');
@@ -5290,13 +5298,13 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               if (program && program.length) _this2.program(channel, program);
               else {
                 _this2.empty();
-                if (_this2.desc) { _this2.desc.html('<div style="opacity:.85;font-size:.95em;color:#38bdf8">Телегид: нет программы (ID: ' + Utils.escape(String(channel.id)) + (window.LMXGuide && LMXGuide.status ? ' \u00b7 ' + LMXGuide.status : '') + ')</div>'); _this2.desc.addClass('visible'); }
+                
               }
             }
           })["catch"](function () {
             if (_this2.wait_for == chSig) {
               _this2.empty();
-              if (_this2.desc) { _this2.desc.html('<div style="opacity:.85;font-size:.95em;color:#f43f5e">Телегид: ошибка запроса (ID: ' + Utils.escape(String(channel.id)) + (window.LMXGuide && LMXGuide.status ? ' \u00b7 ' + LMXGuide.status : '') + ')</div>'); _this2.desc.addClass('visible'); }
+              
             }
           });
         } else {
@@ -6667,17 +6675,18 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         if (Favorites.find(original)) channel.icons.push(Lampa.Template.get('cub_iptv_icon_fav', {}, true));
         if (Locked.find(Locked.format('channel', original))) channel.icons.push(Lampa.Template.get('cub_iptv_icon_lock', {}, true));
         update = false;
-        if (channel.id) {
-          if (!cache[channel.id]) {
+        var epgKey = channel.id || channel.name;
+        if (epgKey) {
+          if (!cache[epgKey]) {
             if (Object.keys(cache).length > 60) cache = { none: [] };
-            cache[channel.id] = [];
-            Api.program({ name: channel.name, channel_id: channel.id, alt_ids: (channel.original && channel.original._alt_epg_ids) || channel._alt_epg_ids || [], tvg: channel.tvg, time: EPG.time(channel, timeshift) }).then(function (program) { if (cache) cache[channel.id] = program; })["finally"](function () {
+            cache[epgKey] = [];
+            Api.program({ name: channel.name, channel_id: channel.id, alt_ids: (channel.original && channel.original._alt_epg_ids) || channel._alt_epg_ids || [], tvg: channel.tvg, time: EPG.time(channel, timeshift) }).then(function (program) { if (cache) cache[epgKey] = program; })["finally"](function () {
               if (!cache) return;
-              var prgList = cache[channel.id] || [];
+              var prgList = cache[epgKey] || [];
               Lampa.Player.programReady({ channel: channel, position: EPG.position(channel, prgList, timeshift), total: prgList.length });
             });
           } else {
-            Lampa.Player.programReady({ channel: channel, position: EPG.position(channel, cache[channel.id], timeshift), total: cache[channel.id].length });
+            Lampa.Player.programReady({ channel: channel, position: EPG.position(channel, cache[epgKey], timeshift), total: cache[epgKey].length });
           }
         } else Lampa.Player.programReady({ channel: channel, position: 0, total: 0 });
         return channel;
@@ -6686,7 +6695,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         _this2.hud = new HUD(channel);
         _this2.hud.listener.follow('close', function () { _this2.hud = _this2.hud.destroy(); Lampa.Controller.toggle('player_tv'); });
         _this2.hud.listener.follow('get_program_endless', function () {
-          var endless = _this2.details.playlist(channel, cache[channel.id || 'none'] || [], { onPlay: function (param) { Lampa.Player.close(); _this2.playArchive(param); } });
+          var endless = _this2.details.playlist(channel, cache[channel.id || channel.name || 'none'] || [], { onPlay: function (param) { Lampa.Player.close(); _this2.playArchive(param); } });
           _this2.hud.listener.send('set_program_endless', { endless: endless });
         });
         _this2.hud.listener.follow('action-favorite', function (orig) { Compat.redrawIPTV(); _this2.inner_listener.send('update-favorites'); _this2.inner_listener.send('update-channel-icon', orig); });
@@ -6694,7 +6703,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         _this2.hud.create();
       };
       data.onPlaylistProgram = function (channel) {
-        var program = cache[channel.id || 'none'] || [];
+        var program = cache[channel.id || channel.name || 'none'] || [];
         if (!program.length) return;
         var html = document.createElement('div'); html.style.lineHeight = '1.4';
         Lampa.Modal.open({ title: '', size: 'medium', html: $(html) });
@@ -6830,7 +6839,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
           document.addEventListener('keydown', onDeskArrowSwitch, true);
         }
         update = false;
-        var timeshift = channel.shift || 0, program = cache[channel.id || 'none'] || [];
+        var timeshift = channel.shift || 0, program = cache[channel.id || channel.name || 'none'] || [];
         var noprog = document.createElement('div'); noprog.addClass('player-panel-iptv-item__prog-load'); noprog.text(Lampa.Lang.translate('iptv_noprogram'));
         container[0].empty().append(noprog);
         if (program.length) {
@@ -6846,7 +6855,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
               var div = document.createElement('div'); div.style.width = EPG.timeline(channel, prog, timeshift) + '%'; timeline.append(div);
               update = function () {
                 var percent = EPG.timeline(channel, prog, timeshift); div.style.width = percent + '%';
-                if (percent >= 100 && cache && cache[channel.id]) { var next = EPG.position(channel, program, timeshift); if (start !== next) Lampa.Player.programReady({ channel: channel, position: next, total: cache[channel.id].length }); }
+                var ck = channel.id || channel.name; if (percent >= 100 && cache && cache[ck]) { var next = EPG.position(channel, program, timeshift); if (start !== next) Lampa.Player.programReady({ channel: channel, position: next, total: cache[ck].length }); }
               };
               item.append(timeline);
             }

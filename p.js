@@ -4769,7 +4769,8 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         var _this2 = this;
         this.title.text(Utils.clearChannelName(channel.name));
         this.group(channel, Utils.clearMenuName(channel.group || Lampa.Lang.translate('player_unknown')));
-        var chSig = (channel.url || '') + '|' + (channel.id || '') + '|' + channel.name; this.wait_for = chSig;
+        var chSig = (channel.url || '') + '|' + (channel.id || '') + '|' + channel.name;
+        this.wait_for = chSig;
         if (this._epgDebounce) clearTimeout(this._epgDebounce);
 
         if (channel.id) {
@@ -4782,13 +4783,21 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
             tvg: channel.tvg
           }).then(function (program) {
             if (_this2.wait_for == chSig) {
-              if (program.length) _this2.program(channel, program);else _this2.empty();
+              if (program && program.length) _this2.program(channel, program);
+              else {
+                _this2.empty();
+                if (_this2.desc) { _this2.desc.html('<div style="opacity:.85;font-size:.95em;color:#38bdf8">CUB EPG: 0 передач (ID: ' + Utils.escape(String(channel.id)) + ')</div>'); _this2.desc.addClass('visible'); }
+              }
             }
           })["catch"](function () {
-            if (_this2.wait_for == chSig) _this2.empty();
+            if (_this2.wait_for == chSig) {
+              _this2.empty();
+              if (_this2.desc) { _this2.desc.html('<div style="opacity:.85;font-size:.95em;color:#f43f5e">CUB EPG ошибка (ID: ' + Utils.escape(String(channel.id)) + ')</div>'); _this2.desc.addClass('visible'); }
+            }
           });
         } else {
           this.empty();
+          if (this.desc) { this.desc.html('<div style="opacity:.85;font-size:.95em;color:#fbbf24">CUB EPG: канал без ID</div>'); this.desc.addClass('visible'); }
         }
       }
     }, {

@@ -23,7 +23,16 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.5.5';
+  var LAMPAMAX_VER = '1.5.6';
+  window.addEventListener('error', function (ev) {
+    var msg = ev && ev.message ? String(ev.message).trim() : '';
+    if (/^script\s*error\.?$/i.test(msg) && !(ev && ev.filename)) {
+      if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+      if (ev.preventDefault) ev.preventDefault();
+      window._lmxShieldHits = (window._lmxShieldHits || 0) + 1;
+      return true;
+    }
+  }, true);
   (function(){if(typeof Element==='undefined')return;var ep=Element.prototype;if(!ep.addClass)ep.addClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.add(x)});return this};if(!ep.removeClass)ep.removeClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.remove(x)});return this};if(!ep.toggleClass)ep.toggleClass=function(k,f){if(f===undefined)this.classList.toggle(k);else this.classList.toggle(k,!!f);return this};if(!ep.text)ep.text=function(v){if(v===undefined)return this.textContent;this.textContent=v;return this};if(!ep.html)ep.html=function(v){if(v===undefined)return this.innerHTML;this.innerHTML=v;return this};if(!ep.empty)ep.empty=function(){while(this.firstChild)this.removeChild(this.firstChild);return this};if(!ep.find)ep.find=function(q){return this.querySelector(q)};if(!ep.on)ep.on=function(ev,fn){var t=this;String(ev||'').split(/\s+/).forEach(function(e){if(e)t.addEventListener(e,fn)});return this}})();
   window._lmxCopy=function(t,m){var b=function(){var a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;top:0;left:0;opacity:0.01;z-index:999999";document.body.appendChild(a);a.focus();a.select();try{a.setSelectionRange(0,999999)}catch(e){}var ok=document.execCommand("copy");document.body.removeChild(a);if(ok&&Lampa.Noty)Lampa.Noty.show(m||"Скопировано");else if(Lampa.Input)Lampa.Input.edit({title:"Скопируйте код:",value:t,free:true,nosave:true},function(){})};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){if(Lampa.Noty)Lampa.Noty.show(m||"Скопировано")}).catch(b);else b()};window._lmxUtils = {
     prepareUrl: function (u) { return (window._lmxUrlPrepare ? window._lmxUrlPrepare(u) : u); },
@@ -452,20 +461,27 @@
       setTimeout(patchNoty, 1500);
       setTimeout(patchNoty, 3500);
       var killScriptErrDom = function (root) {
-        if (!root || !root.querySelectorAll) return;
-        var nodes = root.matches && root.matches('.noty, .noty__text, .noty__body') ? [root] : root.querySelectorAll('.noty, .noty__text, .noty__body');
-        for (var i = 0; i < nodes.length; i++) {
-          var txt = (nodes[i].textContent || '').trim();
+        if (!root) return;
+        var checkEl = function (el) {
+          if (!el || el.nodeType !== 1) return;
+          var txt = (el.textContent || '').trim();
           if (/^script\s*error\.?$/i.test(txt)) {
-            var box = nodes[i].closest ? (nodes[i].closest('.noty') || nodes[i]) : nodes[i];
-            if (box && box.parentNode) box.parentNode.removeChild(box);
+            var target = el.closest ? (el.closest('[class*="noty"], [class*="toast"], [class*="alert"], [class*="error"]') || el) : el;
+            target.style.display = 'none';
+            if (target.parentNode) target.parentNode.removeChild(target);
             if (!window._lmxDomMutedLogged && typeof window._lmxLog === 'function') {
               window._lmxDomMutedLogged = true;
-              window._lmxLog('INFO', 'Blocked DOM Script error toast (self-check OK)');
+              window._lmxLog('INFO', 'Blocked DOM Script error banner (shieldHits=' + (window._lmxShieldHits || 0) + ')');
             }
           }
+        };
+        checkEl(root);
+        if (root.querySelectorAll) {
+          var all = root.querySelectorAll('div, span, p');
+          for (var i = 0; i < all.length; i++) checkEl(all[i]);
         }
       };
+      setInterval(function () { if (!document.hidden && document.body) killScriptErrDom(document.body); }, 700);
       if (typeof MutationObserver !== 'undefined') {
         var obs = new MutationObserver(function (muts) {
           for (var i = 0; i < muts.length; i++) {
@@ -6998,6 +7014,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           var tRange = (window.iptv_mobile && curP.start && curP.stop) ? (Lampa.Utils.parseTime(curP.start).time + '–' + Lampa.Utils.parseTime(curP.stop).time + ' · ') : '';
           this.group(channel, tRange + Lampa.Utils.shortText(Utils.clear(curP.title), 50));
         }
+
         var target_endless = Compat.endless(function (position) {
           if (position >= program.length) return target_endless ? target_endless.to(position - 1) : null;
           var wrap = document.createElement('div');
@@ -7981,7 +7998,6 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
       this.original = channel.original;
       this.html = document.createElement('div');
     }
-
     _createClass(HUDMenu, [{
       key: "create",
       value: function create() {

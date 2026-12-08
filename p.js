@@ -53,6 +53,478 @@
     }
   } catch (e) {}
 
+  (function () {
+    if (window._lmxLoggerReady) return;
+    window._lmxLoggerReady = true;
+    var ua = navigator.userAgent || "";
+    var devName = /iPhone/i.test(ua) ? "iPhone (iOS)" : (/iPad/i.test(ua) ? "iPad (iPadOS)" : (/Android.*TV|AndroidTV/i.test(ua) ? "Android TV" : (/Android/i.test(ua) ? "Android Phone" : (/Tizen/i.test(ua) ? "Samsung Tizen TV" : (/Web0S|WebOS/i.test(ua) ? "LG webOS TV" : (/Macintosh|Mac OS/i.test(ua) ? "Mac Desktop" : (/Windows/i.test(ua) ? "Windows PC" : "Other Device")))))));
+    var devKey = devName + " [" + window.innerWidth + "x" + window.innerHeight + "]";
+    var HALF_YEAR_MS = 180 * 86400000;
+    var logMap = {};
+    try {
+      var rawL = localStorage.getItem("lampamax_diag_logs");
+      if (rawL) {
+        var parsedL = JSON.parse(rawL);
+        if (parsedL && typeof parsedL === "object" && !Array.isArray(parsedL)) logMap = parsedL;
+      }
+    } catch (e) { logMap = {}; }
+    function pruneOldLogs() {
+      var cut = Date.now() - HALF_YEAR_MS;
+      Object.keys(logMap).forEach(function (k) {
+        var arr = Array.isArray(logMap[k]) ? logMap[k] : [];
+        logMap[k] = arr.filter(function (item) {
+          if (typeof item === "string") return true;
+          return item && typeof item.t === "number" && item.t >= cut;
+        });
+        if (!logMap[k].length && k !== devKey) delete logMap[k];
+      });
+    }
+    if (!Array.isArray(logMap[devKey])) logMap[devKey] = [];
+    pruneOldLogs();
+    var _saveLogT = null;
+    function flushLogs() {
+      _saveLogT = null;
+      pruneOldLogs();
+      try {
+        if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === "function") Lampa.Storage.set("lampamax_diag_logs", logMap);
+        else localStorage.setItem("lampamax_diag_logs", JSON.stringify(logMap));
+      } catch (e) {}
+    }
+    function addLog(lvl, msg) {
+      try {
+        var now = Date.now(), d = new Date(now);
+        var cleanMsg = String(msg || "").slice(0, 600);
+        var ts = ("0"+d.getDate()).slice(-2)+"."+("0"+(d.getMonth()+1)).slice(-2)+"."+String(d.getFullYear()).slice(-2)+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+":"+("0"+d.getSeconds()).slice(-2);
+        var arr = logMap[devKey];
+        var last = arr.length ? arr[arr.length - 1] : null;
+        if (last && last.raw === (lvl + "|" + cleanMsg)) {
+          last.cnt = (last.cnt || 1) + 1;
+          last.t = now;
+          last.s = "[" + ts + "] [" + lvl + "] " + cleanMsg + " (x" + last.cnt + ")";
+        } else {
+          arr.push({ t: now, raw: lvl + "|" + cleanMsg, cnt: 1, s: "[" + ts + "] [" + lvl + "] " + cleanMsg });
+          if (arr.length > 50) arr.shift();
+        }
+        if (!_saveLogT) _saveLogT = setTimeout(flushLogs, 1500);
+      } catch (e) {}
+    }
+    var _baseHeap = (window.performance && performance.memory) ? performance.memory.usedJSHeapSize : 0;
+    var _lastTick = Date.now();
+    setInterval(function () {
+      if (document.hidden) { _lastTick = Date.now(); return; }
+      var now = Date.now(), drift = now - _lastTick - 15000;
+      _lastTick = now;
+      if (drift > 2500) {
+        var actName = (window.Lampa && Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active()) ? Lampa.Activity.active().component : "unknown";
+        addLog("FREEZE_WARN", "UI thread froze for " + Math.round(drift) + "ms on screen: " + actName);
+      }
+      var domCnt = document.getElementsByTagName("*").length;
+      if (domCnt > 3500) {
+        addLog("DOM_LEAK", "High DOM node count: " + domCnt);
+      }
+      if (window.performance && performance.memory) {
+        var m = performance.memory;
+        var usedMb = Math.round(m.usedJSHeapSize / 1048576);
+        var limMb = Math.round(m.jsHeapSizeLimit / 1048576);
+        if ((limMb > 0 && m.usedJSHeapSize / m.jsHeapSizeLimit > 0.8) || (_baseHeap > 0 && (m.usedJSHeapSize - _baseHeap) > 157286400)) {
+          addLog("MEM_WARN", "High JS memory: " + usedMb + "MB / " + limMb + "MB — auto-cleaning RAM");
+          if (typeof window._podborClearRam === "function") window._podborClearRam();
+          if (typeof window._lmxClearIptvMem === "function") window._lmxClearIptvMem();
+        }
+      }
+    }, 15000);
+
+    // === MAX BLACKBOX TELEMETRY ===
+    (function () {
+      if (window._lmxMaxBoxReady) return;
+      window._lmxMaxBoxReady = true;
+
+      // 1. Перехват XHR и Fetch (HTTP ошибки 4xx/5xx/0 и медленные ответы > 8с)
+      if (typeof XMLHttpRequest !== "undefined") {
+        var origOpen = XMLHttpRequest.prototype.open;
+        var origSend = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (m, u) {
+          this._lmxUrl = String(u || "");
+          this._lmxT0 = Date.now();
+          return origOpen.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.send = function () {
+          var xhr = this;
+          xhr.addEventListener("loadend", function () {
+            var dt = Date.now() - (xhr._lmxT0 || Date.now());
+            if (xhr.status >= 400 || (xhr.status === 0 && xhr._lmxUrl && xhr._lmxUrl.indexOf("http") === 0)) {
+              addLog("NET_FAIL", "XHR HTTP " + xhr.status + " (" + dt + "ms) -> " + xhr._lmxUrl);
+            } else if (dt > 8000 && xhr._lmxUrl) {
+              addLog("NET_SLOW", "XHR slow " + dt + "ms -> " + xhr._lmxUrl);
+            }
+          });
+          return origSend.apply(this, arguments);
+        };
+      }
+      if (typeof window.fetch === "function") {
+        var origF = window.fetch;
+        window.fetch = function (res) {
+          var u = typeof res === "string" ? res : (res && res.url ? res.url : "");
+          var t0 = Date.now();
+          return origF.apply(this, arguments).then(function (r) {
+            var dt = Date.now() - t0;
+            if (r && r.status >= 400) addLog("NET_FAIL", "Fetch HTTP " + r.status + " (" + dt + "ms) -> " + u);
+            else if (dt > 8000 && u) addLog("NET_SLOW", "Fetch slow " + dt + "ms -> " + u);
+            return r;
+          }, function (err) {
+            if (!err || err.name !== "AbortError") addLog("NET_FAIL", "Fetch error: " + (err && err.message ? err.message : "Network") + " -> " + u);
+            throw err;
+          });
+        };
+      }
+
+      // 2. Перехват переполнения localStorage и сбоев IndexedDB
+      if (window.Storage && Storage.prototype && Storage.prototype.setItem) {
+        var origSetItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (k, v) {
+          try {
+            return origSetItem.apply(this, arguments);
+          } catch (e) {
+            addLog("STORAGE_FULL", "QuotaExceeded on key: " + k + " | err: " + (e && e.message ? e.message : e));
+            try {
+              for (var i = sessionStorage.length - 1; i >= 0; i--) {
+                var sk = sessionStorage.key(i);
+                if (sk && (sk.indexOf("podbor_c_") === 0 || sk === "iptv_bad_logos")) sessionStorage.removeItem(sk);
+              }
+              return origSetItem.apply(this, arguments);
+            } catch (e2) {}
+          }
+        };
+      }
+      if (window.indexedDB && window.indexedDB.open) {
+        var origIdbOpen = window.indexedDB.open.bind(window.indexedDB);
+        window.indexedDB.open = function (name) {
+          var req = origIdbOpen.apply(this, arguments);
+          req.addEventListener("error", function () {
+            addLog("DB_FAIL", "IndexedDB open error (" + name + "): " + (req.error && req.error.message ? req.error.message : "blocked"));
+          });
+          return req;
+        };
+      }
+
+      // 3. Буферизация плеера (частые заикания) и сбой перемотки
+      var bufHits = [], boundVidDiag = null;
+      setInterval(function () {
+        var v = document.querySelector(".player video");
+        if (!v || v === boundVidDiag) return;
+        boundVidDiag = v;
+        bufHits = [];
+        v.addEventListener("waiting", function () {
+          var now = Date.now();
+          bufHits.push(now);
+          bufHits = bufHits.filter(function (t) { return now - t < 60000; });
+          if (bufHits.length >= 4) {
+            bufHits = [];
+            addLog("BUFFER_WARN", "Frequent buffering (4+ stalls/min) on stream: " + (v.currentSrc || v.src || "unknown"));
+          }
+        });
+        v.addEventListener("stalled", function () {
+          addLog("BUFFER_WARN", "Video element stalled: " + (v.currentSrc || v.src || "unknown"));
+        });
+      }, 2000);
+
+      // 4. Детектор мёртвых кликов/тапов (3 нажатия подряд по одному элементу без смены экрана)
+      var lastEl = null, clickTs = [], lastDomSig = "";
+      document.addEventListener("click", function (e) {
+        var t = e.target && e.target.closest ? e.target.closest(".selector, button, .iptv-menu__list-item, .iptv-channel") : e.target;
+        if (!t) return;
+        var now = Date.now();
+        var domSig = (document.body.className || "") + "|" + document.querySelectorAll(".selector").length;
+        if (t === lastEl && domSig === lastDomSig) {
+          clickTs.push(now);
+          clickTs = clickTs.filter(function (x) { return now - x < 2200; });
+          if (clickTs.length >= 3) {
+            clickTs = [];
+            addLog("CLICK_DEAD", "3 taps/clicks with no UI change on: " + (t.textContent || t.className || "element").trim().slice(0, 60));
+          }
+        } else {
+          lastEl = t;
+          lastDomSig = domSig;
+          clickTs = [now];
+        }
+      }, true);
+
+      // 5. Авто-лечение потери фокуса пульта на ТВ + замер FPS
+      var noFocusStreak = 0, fpsFrames = 0, fpsLast = Date.now();
+      function fpsLoop() {
+        fpsFrames++;
+        var now = Date.now();
+        if (now - fpsLast >= 5000) {
+          var fps = Math.round((fpsFrames * 1000) / (now - fpsLast));
+          fpsFrames = 0;
+          fpsLast = now;
+          if (!document.hidden && fps > 0 && fps < 12) {
+            addLog("FPS_DROP", "Low UI framerate: " + fps + " FPS (perf_mode=" + localStorage.getItem("suite_perf_mode") + ")");
+          }
+        }
+        if (!document.hidden) requestAnimationFrame(fpsLoop);
+        else setTimeout(function () { fpsLast = Date.now(); fpsFrames = 0; requestAnimationFrame(fpsLoop); }, 2000);
+      }
+      requestAnimationFrame(fpsLoop);
+
+      setInterval(function () {
+        if (document.hidden || document.querySelector(".player") || document.querySelector(".keyboard, .simple-keyboard")) { noFocusStreak = 0; return; }
+        var isTv = window._lmxUtils && window._lmxUtils.isTV();
+        if (!isTv) return;
+        var hasFocus = document.querySelector(".focus");
+        if (!hasFocus && document.querySelector(".selector")) {
+          if (++noFocusStreak >= 2) {
+            noFocusStreak = 0;
+            var actName = (window.Lampa && Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active()) ? Lampa.Activity.active().component : "unknown";
+            addLog("FOCUS_LOST", "TV remote focus lost on screen: " + actName + " — auto-restoring");
+            try {
+              var firstSel = document.querySelector(".selectbox .selector, .modal .selector, .settings .selector, .activity--active .selector, .menu .selector");
+              if (firstSel && window.Lampa && Lampa.Controller && typeof Lampa.Controller.collectionFocus === "function") {
+                Lampa.Controller.collectionFocus(firstSel, firstSel.parentElement || document.body);
+              }
+            } catch (e) {}
+          }
+        } else {
+          noFocusStreak = 0;
+        }
+      }, 2000);
+    })();
+
+    window._lmxLog = addLog;
+    addLog("INFO", "LampaMax started | UA: " + ua);
+    window.addEventListener("error", function (e) {
+      addLog("ERR", (e && e.message ? e.message : "Script error") + (e && e.filename ? " @ " + e.filename + ":" + e.lineno : "") + (e && e.error && e.error.stack ? "\n" + e.error.stack : ""));
+    });
+    window.addEventListener("unhandledrejection", function (e) {
+      var r = e && e.reason;
+      addLog("PROMISE", (r && r.message ? r.message : String(r)) + (r && r.stack ? "\n" + r.stack : ""));
+    });
+    var origErr = console.error;
+    console.error = function () {
+      try { addLog("CONSOLE_ERR", Array.prototype.slice.call(arguments).map(function(x){ return typeof x === "object" ? JSON.stringify(x) : String(x); }).join(" ")); } catch (e) {}
+      if (origErr) return origErr.apply(console, arguments);
+    };
+    window._lmxClearLogs = function () {
+      logMap = {};
+      logMap[devKey] = [];
+      try {
+        if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === "function") Lampa.Storage.set("lampamax_diag_logs", logMap);
+        else localStorage.removeItem("lampamax_diag_logs");
+      } catch (e) {}
+      if (window.Lampa && Lampa.Noty) Lampa.Noty.show("Логи диагностики очищены");
+    };
+    function buildReportText(mapObj, extraNote) {
+      var snap = [];
+      try {
+        Object.keys(localStorage).sort().forEach(function (k) {
+          if (/^(suite_|modern_ui_|podbor_|iptv_|tmdb_img_|lmx_|lampamax_)/.test(k) && k.indexOf("playlist_custom") < 0 && k.indexOf("sync_playlist") < 0 && k !== "lampamax_diag_logs") {
+            snap.push(k + " = " + String(localStorage.getItem(k)).slice(0, 300));
+          }
+        });
+      } catch (e) {}
+      var devSections = [];
+      Object.keys(mapObj || {}).forEach(function (dk) {
+        var arr = (Array.isArray(mapObj[dk]) ? mapObj[dk] : []).map(function (x) { return typeof x === "string" ? x : (x && x.s ? x.s : ""); }).filter(Boolean);
+        devSections.push("==============================\nУСТРОЙСТВО: " + dk + " (записей: " + arr.length + ")\n==============================\n" + (arr.length ? arr.join("\n") : "Ошибок нет"));
+      });
+      return "=== LAMPAMAX DIAGNOSTIC LOG ===\nDate: " + new Date().toISOString() +
+        (extraNote ? "\nSource: " + extraNote : "") +
+        "\nCurrent Device: " + devKey +
+        "\nAppVer: " + (window.Lampa && Lampa.Manifest ? Lampa.Manifest.app_digital : "?") +
+        "\nInstalled Plugins: " + (localStorage.getItem("plugins") || "[]") +
+        "\nLampaMax Modules: " + JSON.stringify(window.LampaMax && window.LampaMax.list ? window.LampaMax.list() : []) +
+        "\n\n--- SETTINGS SNAPSHOT ---\n" + snap.join("\n") +
+        "\n\n" + (devSections.length ? devSections.join("\n\n") : "No logs recorded");
+    }
+    function triggerTxtDownload(text, prefix) {
+      try {
+        var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = (prefix || "lampamax_log_") + Date.now() + ".txt";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {} }, 500);
+        if (window.Lampa && Lampa.Noty) Lampa.Noty.show("Файл логов скачан");
+      } catch (e) {
+        if (window._lmxCopy) window._lmxCopy(text, "Лог скопирован в буфер");
+      }
+    }
+    window._lmxPullCloudLogs = function () {
+      try {
+        var acc = JSON.parse(localStorage.getItem("account") || "{}");
+        if (!acc || !acc.token || !acc.profile) {
+          if (window.Lampa && Lampa.Noty) Lampa.Noty.show("Войдите в аккаунт CUB для загрузки из облака");
+          return;
+        }
+        var dom = (window.Lampa && Lampa.Manifest && Lampa.Manifest.cub_domain) || "cub.rip";
+        var url = (window.Lampa && Lampa.Utils ? Lampa.Utils.protocol() : "https://") + dom + "/api/backup/export";
+        if (window.Lampa && Lampa.Noty) Lampa.Noty.show("Загружаем логи из облака CUB...");
+        var net = new Lampa.Reguest();
+        net.timeout(12000);
+        net.silent(url, function (res) {
+          try {
+            var data = typeof res === "string" ? JSON.parse(res) : res;
+            var st = (data && (data.storage || data.data || data)) || {};
+            var rawCloud = st.lampamax_diag_logs;
+            var cloudMap = typeof rawCloud === "string" ? JSON.parse(rawCloud) : (rawCloud || {});
+            var merged = JSON.parse(JSON.stringify(logMap));
+            Object.keys(cloudMap).forEach(function (dk) {
+              var cArr = Array.isArray(cloudMap[dk]) ? cloudMap[dk] : [];
+              if (!Array.isArray(merged[dk])) merged[dk] = [];
+              var seen = {};
+              merged[dk].forEach(function (x) { seen[typeof x === "string" ? x : x.s] = 1; });
+              cArr.forEach(function (x) {
+                var s = typeof x === "string" ? x : (x && x.s);
+                if (s && !seen[s]) { seen[s] = 1; merged[dk].push(x); }
+              });
+            });
+            triggerTxtDownload(buildReportText(merged, "CUB Cloud + Local"), "lampamax_cloud_log_");
+          } catch (e2) {
+            if (window.Lampa && Lampa.Noty) Lampa.Noty.show("В облачном бэкапе CUB пока нет логов");
+          }
+        }, function () {
+          if (window.Lampa && Lampa.Noty) Lampa.Noty.show("Не удалось подключиться к облаку CUB");
+        }, false, { headers: { token: acc.token, profile: acc.profile.id } });
+      } catch (e) {}
+    };
+    window._lmxPushCloudLogs = function (manual) {
+      try {
+        var acc = JSON.parse(localStorage.getItem("account") || "{}");
+        if (!acc || !acc.token || !acc.profile) {
+          if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show("Войдите в аккаунт CUB для отправки в облако");
+          return;
+        }
+        var myArr = Array.isArray(logMap[devKey]) ? logMap[devKey] : [];
+        var hasErr = myArr.some(function (x) { var s = typeof x === "string" ? x : (x && x.s || ""); return /\[(ERR|PROMISE|CONSOLE_ERR|PLAYER|IPTV_ERR|EPG_ERR|UI_FAIL|CHANNEL_FAIL|FOLDER_FAIL|PROXY_FAIL|NAV_FAIL|EXT_FAIL|MEM_WARN|DOM_LEAK|FREEZE_WARN|NET_FAIL|BUFFER_WARN|STORAGE_FULL|DB_FAIL|CLICK_DEAD|FOCUS_LOST|FPS_DROP)\]/.test(s) && s.indexOf("Manual external") < 0; });
+        if (!manual && !hasErr) return;
+        var dom = (window.Lampa && Lampa.Manifest && Lampa.Manifest.cub_domain) || "cub.rip";
+        var url = (window.Lampa && Lampa.Utils ? Lampa.Utils.protocol() : "https://") + dom + "/api/backup/export";
+        var net = new Lampa.Reguest();
+        net.timeout(10000);
+        net.silent(url, function (res) {
+          try {
+            var data = typeof res === "string" ? JSON.parse(res) : res;
+            var st = (data && (data.storage || data.data || data)) || {};
+            var rawCloud = st.lampamax_diag_logs;
+            var cloudMap = typeof rawCloud === "string" ? JSON.parse(rawCloud) : (rawCloud || {});
+            Object.keys(cloudMap).forEach(function (dk) {
+              if (dk === devKey) return;
+              var cArr = Array.isArray(cloudMap[dk]) ? cloudMap[dk] : [];
+              if (!Array.isArray(logMap[dk])) logMap[dk] = [];
+              var seen = {};
+              logMap[dk].forEach(function (x) { seen[typeof x === "string" ? x : x.s] = 1; });
+              cArr.forEach(function (x) {
+                var s = typeof x === "string" ? x : (x && x.s);
+                if (s && !seen[s]) { seen[s] = 1; logMap[dk].push(x); }
+              });
+            });
+          } catch (e2) {}
+          flushLogs();
+          localStorage.setItem(("lampamax_last_cloud_backup_" + devKey), String(Date.now()));
+          if (window.Lampa && Lampa.Account && typeof Lampa.Account.backup === "function") Lampa.Account.backup();
+          if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show("Логи отправлены в облако CUB");
+        }, function () {
+          flushLogs();
+          localStorage.setItem(("lampamax_last_cloud_backup_" + devKey), String(Date.now()));
+          if (window.Lampa && Lampa.Account && typeof Lampa.Account.backup === "function") Lampa.Account.backup();
+          if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show("Логи отправлены в облако CUB");
+        }, false, { headers: { token: acc.token, profile: acc.profile.id } });
+      } catch (e) {}
+    };
+    setTimeout(function () {
+      try {
+        if (window.Lampa && Lampa.Storage && Lampa.Storage.get("suite_auto_backup_logs", true) === false) return;
+        var lastB = parseInt(localStorage.getItem(("lampamax_last_cloud_backup_" + devKey)) || "0", 10);
+        if (Date.now() - lastB < 86400000) return;
+        window._lmxPushCloudLogs(false);
+      } catch (e) {}
+    }, 25000);
+    window._lmxDownloadLogs = function () {
+      pruneOldLogs();
+      triggerTxtDownload(buildReportText(logMap, "Local Device"), "lampamax_log_");
+    };
+  })();
+
+  // === LAMPAMAX UNIFIED EXTENSION REGISTRY ===
+  window.LampaMax = window.LampaMax || (function () {
+    var registry = {}, keepKeys = {}, paramRanks = {};
+    var groupRank = { start: 10, appearance: 20, filters: 30, player: 40, modules: 50, manage: 60, diag: 70, danger: 90 };
+    if (window.Lampa && Lampa.Settings && Lampa.Settings.listener) {
+      Lampa.Settings.listener.follow("open", function (ev) {
+        if (!ev || !ev.body) return;
+        var wrap = ev.body.find(".scroll__body > div");
+        if (!wrap || !wrap.length) return;
+        var rows = wrap.children(".settings-param[data-name]").get();
+        if (rows.length < 2) return;
+        var hasCustom = rows.some(function (el) { return paramRanks[el.getAttribute("data-name")] !== undefined; });
+        if (!hasCustom) return;
+        rows.sort(function (a, b) {
+          var ra = paramRanks[a.getAttribute("data-name")]; if (ra === undefined) ra = 55;
+          var rb = paramRanks[b.getAttribute("data-name")]; if (rb === undefined) rb = 55;
+          return ra - rb;
+        });
+        rows.forEach(function (el) { wrap.append(el); });
+      });
+    }
+    return {
+      version: LAMPAMAX_VER,
+      log: function (lvl, msg) { if (typeof window._lmxLog === "function") window._lmxLog(lvl, msg); },
+      shouldKeep: function (k) { return !!keepKeys[k]; },
+      register: function (id, cfg) {
+        if (registry[id]) return;
+        cfg = cfg || {};
+        registry[id] = cfg;
+        if (window.Lampa && Lampa.Player && Lampa.Player.listener) {
+          if (typeof cfg.onPlayerStart === "function") {
+            Lampa.Player.listener.follow("start", function (d) { try { cfg.onPlayerStart(d); } catch (e) { window.LampaMax.log("ERR", "PlayerStart [" + id + "]: " + e); } });
+          }
+          if (typeof cfg.onPlayerDestroy === "function") {
+            Lampa.Player.listener.follow("destroy", function () { try { cfg.onPlayerDestroy(); } catch (e) { window.LampaMax.log("ERR", "PlayerDestroy [" + id + "]: " + e); } });
+          }
+        }
+        if (cfg.keepOnReset) keepKeys[id] = 1;
+        var rk = groupRank[cfg.group || "manage"] || 60;
+        paramRanks[id] = rk;
+        if (cfg.perf && typeof cfg.perf === "object") {
+          var pm = String(Lampa.Storage.get("suite_perf_mode", "lite"));
+          if (cfg.perf[pm] !== undefined && localStorage.getItem(id) === null) {
+            Lampa.Storage.set(id, cfg.perf[pm]);
+          }
+        }
+        if (cfg.setting && Lampa.SettingsApi && typeof Lampa.SettingsApi.addParam === "function") {
+          var s = cfg.setting;
+          s.param = s.param || {};
+          if (!s.param.name) s.param.name = id;
+          paramRanks[s.param.name] = rk;
+          Lampa.SettingsApi.addParam(s);
+        }
+        if (typeof cfg.onTick === "function" && cfg.intervalMs >= 1000) {
+          setInterval(function () {
+            if (document.hidden) return;
+            try { cfg.onTick(); } catch (e) { window.LampaMax.log("ERR", "Tick [" + id + "]: " + (e && e.message ? e.message : e)); }
+          }, cfg.intervalMs);
+        }
+        if (typeof cfg.init === "function") {
+          try { cfg.init(); } catch (e) { this.log("ERR", "Module [" + id + "] init error: " + (e && e.message ? e.message : e)); }
+        }
+      },
+      applyPerf: function (mode) {
+        Object.keys(registry).forEach(function (id) {
+          var cfg = registry[id];
+          if (cfg && cfg.perf && cfg.perf[mode] !== undefined) {
+            try { Lampa.Storage.set(id, cfg.perf[mode]); } catch (e) {}
+            if (typeof cfg.onPerfChange === "function") {
+              try { cfg.onPerfChange(cfg.perf[mode], mode); } catch (e2) {}
+            }
+          }
+        });
+      },
+      list: function () { return Object.keys(registry); }
+    };
+  })();
+
   function suiteEnabled(key) {
     try {
       var v = Lampa.Storage.get('suite_mod_' + key, true);
@@ -98,7 +570,16 @@
         if (name && Lampa.SettingsApi && Lampa.SettingsApi.components && !Lampa.SettingsApi.components[name]) {
           if (name === 'lmx_guide' && window.LMXGuide && typeof window.LMXGuide.init === 'function') window.LMXGuide.init();
         }
-        return origCreate(name, params);
+        var _retSc = origCreate(name, params);
+        setTimeout(function () {
+          try {
+            var curOpen = document.querySelector('.settings__title');
+            if (!document.body.classList.contains('settings--open') && !curOpen) {
+              if (typeof window._lmxLog === 'function') window._lmxLog('UI_FAIL', 'Settings screen failed to open: ' + name);
+            }
+          } catch (e) {}
+        }, 700);
+        return _retSc;
       };
     }
   })();
@@ -254,13 +735,7 @@
             });
           }
           window._lmxReturnToHub = true;
-          Lampa.Settings.create(s.comp, {
-            onBack: function () {
-              window._lmxReturnToHub = false;
-              if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('lampa_suite_hub');
-              else if (Lampa.Controller && typeof Lampa.Controller.back === 'function') Lampa.Controller.back();
-            }
-          });
+          Lampa.Settings.create(s.comp);
         }
       });
     });
@@ -283,10 +758,10 @@
       field: { name: '⚠️ Сбросить все настройки плагина по умолчанию', description: 'Вернёт заводские настройки LampaMax, IPTV, Интерфейса и Подборок' },
       onChange: function () {
         var prefixes = ['suite_', 'modern_ui_', 'podbor_', 'iptv_', 'tmdb_img_', 'lmx_'];
-        var keep = { iptv_playlist_custom: 1, iptv_favorite_channels: 1, iptv_locked_channels: 1 };
+        var keep = { iptv_playlist_custom: 1, iptv_favorite_channels: 1, iptv_locked_channels: 1, lampamax_diag_logs: 1 };
         try {
           Object.keys(localStorage).forEach(function (k) {
-            if (keep[k]) return;
+            if (keep[k] || (window.LampaMax && window.LampaMax.shouldKeep(k))) return;
             for (var i = 0; i < prefixes.length; i++) {
               if (k.indexOf(prefixes[i]) === 0) { localStorage.removeItem(k); break; }
             }
@@ -296,6 +771,35 @@
         if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Все настройки плагина сброшены — перезагрузка...');
         setTimeout(function () { location.reload(); }, 900);
       }
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'lampa_suite_hub',
+      param: { name: 'suite_auto_backup_logs', type: 'trigger', 'default': true },
+      field: { name: '☁️ Авто-отправка логов в бэкап CUB (раз в день)', description: 'Раз в сутки сохраняет журнал ошибок устройства в облачный бэкап Lampa' }
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'lampa_suite_hub',
+      param: { type: 'button' },
+      field: { name: '☁️ Отправить логи этого устройства в облако CUB сейчас', description: 'Объединяет журнал с облаком и сохраняет в бэкап Lampa' },
+      onChange: function () { if (typeof window._lmxPushCloudLogs === 'function') window._lmxPushCloudLogs(true); }
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'lampa_suite_hub',
+      param: { type: 'button' },
+      field: { name: '☁️ Скачать логи из облака CUB (.txt)', description: 'Тянет логи со всех ваших устройств из облачного бэкапа и объединяет в один файл' },
+      onChange: function () { if (typeof window._lmxPullCloudLogs === 'function') window._lmxPullCloudLogs(); }
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'lampa_suite_hub',
+      param: { type: 'button' },
+      field: { name: '📥 Скачать лог диагностики (.txt)', description: (function(){ try { var m = JSON.parse(localStorage.getItem('lampamax_diag_logs') || '{}'), n = 0; Object.keys(m).forEach(function(k){ if(Array.isArray(m[k])) n += m[k].length; }); return 'Записей в журнале: ' + n + ' (сохраняет файл для анализа)'; } catch(e){ return 'Сохраняет файл с ошибками и настройками для анализа'; } })() },
+      onChange: function () { if (typeof window._lmxDownloadLogs === 'function') window._lmxDownloadLogs(); }
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'lampa_suite_hub',
+      param: { type: 'button' },
+      field: { name: '🧹 Очистить логи диагностики', description: 'Удаляет накопленные записи об ошибках со всех устройств' },
+      onChange: function () { if (typeof window._lmxClearLogs === 'function') window._lmxClearLogs(); }
     });
     Lampa.SettingsApi.addParam({
       component: 'lampa_suite_hub',
@@ -359,6 +863,7 @@
           Storage.set('tmdb_img_mirror', free[0]);
           return free[0];
         }
+        if (typeof window._lmxLog === 'function') window._lmxLog('PROXY_FAIL', 'All TMDB image mirrors banned, resetting');
         return this.resetAll();
       };
 
@@ -830,7 +1335,7 @@ function LMGunzip(data){var pos=0;var parts=[];
       function attempt(idx) {
         if (idx >= sources.length) {
           Guide.updating = false;
-          status('Телегид: все источники недоступны');
+          status('Телегид: все источники недоступны'); if (typeof window._lmxLog === 'function') window._lmxLog('EPG_ERR', 'All EPG sources failed');
           resolve(false);
           return;
         }
@@ -1692,7 +2197,7 @@ function LMGunzip(data){var pos=0;var parts=[];
             if (document.body.classList.contains('settings--open')) {
               document.body.classList.remove('settings--open');
               var stEl = document.querySelector('.settings');
-              if (stEl) stEl.remove();
+              if (stEl) { stEl.remove(); if (typeof window._lmxLog === 'function') window._lmxLog('NAV_FAIL', 'Settings overlay had to be force-removed'); }
               if (Lampa.Controller) Lampa.Controller.toggle('content');
             }
           }, 120);
@@ -5885,6 +6390,15 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         Compat.set('iptv_only_hd', nextState);
         btnEl.toggleClass('active', nextState);
         Compat.noty(Lampa.Lang.translate(nextState ? 'iptv_hd_only_on' : 'iptv_hd_only_off'));
+        setTimeout(function () {
+          try {
+            var fact = !!Compat.field('iptv_only_hd', false);
+            var cnt = (_this0._current_channels && _this0._current_channels.length) || 0;
+            if (fact !== nextState || (nextState && cnt === 0)) {
+              if (typeof window._lmxLog === 'function') window._lmxLog('UI_FAIL', 'HD toggle issue: expected=' + nextState + ', actual=' + fact + ', channels=' + cnt);
+            }
+          } catch (e) {}
+        }, 250);
         if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload();
         requestAnimationFrame(function () {
           if (!_this0.menu) return;
@@ -6484,7 +6998,6 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
       value: function catchupUrl(url, type, source) {
         type = (type || '').toLowerCase();
         source = source || '';
-
         if (!type) {
           if (!!source) {
             if (source.search(/^https?:\/\//i) === 0) type = 'default';else if (source.search(/^[?&/][^/]/) === 0) type = 'append';else type = 'default';
@@ -6895,6 +7408,11 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           window._iptvWarmCache = { id: this.playlist_data.id, data: data, raw: this.raw_channels };
         }
         this.menu.build(data);
+        try {
+          if (Compat.field('iptv_auto_groups', true) !== false && data.playlist.channels.length > 10 && data.playlist.menu.length <= 3) {
+            if (typeof window._lmxLog === 'function') window._lmxLog('FOLDER_FAIL', 'AutoGroups produced too few folders: ' + data.playlist.menu.length);
+          }
+        } catch (e) {}
         this.listener.send('display', this);
       }
     }, {
@@ -6922,7 +7440,9 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         };
 
         Compat.runas(Compat.field('player_iptv'));
-        Lampa.Player.play(convert(data.program));
+        var _archItem = convert(data.program);
+        if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Archive play: ' + (data.channel && data.channel.name || '?') + ' | type=' + (data.channel && data.channel.catchup && data.channel.catchup.type || 'auto'));
+        Lampa.Player.play(_archItem);
         Lampa.Player.playlist(data.playlist.map(convert));
       }
     }]);
@@ -7013,6 +7533,15 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         Lampa.Controller.toggle('modal');
       };
       data.onPlay = function (channel) {
+        var _chkName = channel && channel.name ? channel.name : 'Unknown';
+        setTimeout(function () {
+          try {
+            var v = document.querySelector('.player video');
+            if (!document.querySelector('.player') || !v || (v.currentTime < 0.1 && !v.paused)) {
+              if (typeof window._lmxLog === 'function') window._lmxLog('CHANNEL_FAIL', 'Channel stuck or closed on start: ' + _chkName);
+            }
+          } catch (e) {}
+        }, 5000);
         var newIdx = (channel.original && typeof channel.original._cloneIdx === 'number') ? channel.original._cloneIdx : _this2.icons.icons_clone.indexOf(channel.original); if (typeof window._iptvCurChannelIdx === 'number' && window._iptvCurChannelIdx !== newIdx) window._iptvPrevChannelIdx = window._iptvCurChannelIdx; window._iptvCurChannelIdx = newIdx; Pilot.notebook('channel', newIdx);
         if (channel.original.added) { channel.original.view++; Favorites.update(channel.original); }
       };
@@ -7197,6 +7726,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       this.listener.send('loading');
       Api.playlist(playlist).then(function (d) { if(_this4._destroyed||seq!==_this4._loadSeq)return; if (d && !d.name) d.name = guessPlaylistName(playlist); _this4.build(d); })["catch"](function (e) { if (_this4._destroyed || seq !== _this4._loadSeq) return;
         var msg = typeof e == 'string' ? e : (e.responseJSON && e.responseJSON.text ? Lampa.Lang.translate('iptv_error_connect') + ': ' + Utils.escape(e.responseJSON.text) : (e.message || ''));
+        if (typeof window._lmxLog === 'function') window._lmxLog('IPTV_ERR', 'Playlist load failed: ' + msg);
         _this4.empty = Compat.emptyView({ descr: '<div style="width: 60%; margin:0 auto; line-height: 1.4">' + Lampa.Lang.translate('iptv_noload_playlist') + (msg ? '<br><br>' + msg : '') + '</div>' });
         _this4.listener.send('display', _this4);
       });
@@ -7528,7 +8058,7 @@ if (Compat.iptvEnabled()) {
       }
     });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_category_ttl', type: 'select', values: { '0': 'Всегда «Все каналы»', '15': 'Через 15 минут', '30': 'Через 30 минут', '120': 'Через 2 часа', '-1': 'Помнить всегда' }, "default": '30' }, field: { name: 'Сброс папки на «Все каналы»' } });
-    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_channel_sort', type: 'select', values: { "default": '#{iptv_param_sort_default}', name: '#{iptv_param_sort_alphabet}', hd: '#{iptv_param_sort_hd}', hd_alpha: '#{iptv_param_sort_hd_alpha}' }, "default": 'name' }, field: { name: Lampa.Lang.translate('iptv_param_channel_sort') }, onChange: function () { if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload(); } });
+    Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_channel_sort', type: 'select', values: { "default": 'Как в плейлисте', name: 'По алфавиту', hd: 'Сначала HD', hd_alpha: 'Сначала HD + алфавит' }, "default": 'name' }, field: { name: Lampa.Lang.translate('iptv_param_channel_sort') }, onChange: function () { if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload(); } });
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { name: 'iptv_only_hd', type: 'trigger', "default": false }, field: { name: Lampa.Lang.translate('iptv_param_only_hd') }, onChange: function () { if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload(); } });
     
     
@@ -7987,6 +8517,7 @@ Lampa.Component.add('iptv', Component);
     };
 
     function triggerExternalFallback(reason) {
+      if (typeof window._lmxLog === "function") window._lmxLog("PLAYER", (window._lmxManualExt ? "Manual external" : (reason || "Fallback")) + " | Ch: " + curPlayTitle);
       var isManual = !!window._lmxManualExt;
       window._lmxManualExt = false;
       if (!isManual && (extLaunching || Lampa.Storage.get('suite_autopilot', true) === false || !curPlayUrl || Date.now() - lastErrTs < 3500)) return;
@@ -8045,7 +8576,7 @@ Lampa.Component.add('iptv', Component);
             extLaunching = false; window.removeEventListener('blur', onBlur);
             if (!launched) {
               try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(curPlayUrl); } catch (e) {}
-              if (Lampa.Noty) Lampa.Noty.show('Внешний плеер не найден (ссылка скопирована в буфер)');
+              if (Lampa.Noty) Lampa.Noty.show('Внешний плеер не найден (ссылка скопирована в буфер)'); if (typeof window._lmxLog === 'function') window._lmxLog('EXT_FAIL', 'No external player found for: ' + curPlayTitle);
             }
             return;
           }

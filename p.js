@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.5.4';
+  var LAMPAMAX_VER = '1.5.5';
   (function(){if(typeof Element==='undefined')return;var ep=Element.prototype;if(!ep.addClass)ep.addClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.add(x)});return this};if(!ep.removeClass)ep.removeClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.remove(x)});return this};if(!ep.toggleClass)ep.toggleClass=function(k,f){if(f===undefined)this.classList.toggle(k);else this.classList.toggle(k,!!f);return this};if(!ep.text)ep.text=function(v){if(v===undefined)return this.textContent;this.textContent=v;return this};if(!ep.html)ep.html=function(v){if(v===undefined)return this.innerHTML;this.innerHTML=v;return this};if(!ep.empty)ep.empty=function(){while(this.firstChild)this.removeChild(this.firstChild);return this};if(!ep.find)ep.find=function(q){return this.querySelector(q)};if(!ep.on)ep.on=function(ev,fn){var t=this;String(ev||'').split(/\s+/).forEach(function(e){if(e)t.addEventListener(e,fn)});return this}})();
   window._lmxCopy=function(t,m){var b=function(){var a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;top:0;left:0;opacity:0.01;z-index:999999";document.body.appendChild(a);a.focus();a.select();try{a.setSelectionRange(0,999999)}catch(e){}var ok=document.execCommand("copy");document.body.removeChild(a);if(ok&&Lampa.Noty)Lampa.Noty.show(m||"Скопировано");else if(Lampa.Input)Lampa.Input.edit({title:"Скопируйте код:",value:t,free:true,nosave:true},function(){})};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){if(Lampa.Noty)Lampa.Noty.show(m||"Скопировано")}).catch(b);else b()};window._lmxUtils = {
     prepareUrl: function (u) { return (window._lmxUrlPrepare ? window._lmxUrlPrepare(u) : u); },
@@ -448,8 +448,43 @@
         };
       };
       patchNoty();
-      setTimeout(patchNoty, 1000);
+      setTimeout(patchNoty, 500);
+      setTimeout(patchNoty, 1500);
       setTimeout(patchNoty, 3500);
+      var killScriptErrDom = function (root) {
+        if (!root || !root.querySelectorAll) return;
+        var nodes = root.matches && root.matches('.noty, .noty__text, .noty__body') ? [root] : root.querySelectorAll('.noty, .noty__text, .noty__body');
+        for (var i = 0; i < nodes.length; i++) {
+          var txt = (nodes[i].textContent || '').trim();
+          if (/^script\s*error\.?$/i.test(txt)) {
+            var box = nodes[i].closest ? (nodes[i].closest('.noty') || nodes[i]) : nodes[i];
+            if (box && box.parentNode) box.parentNode.removeChild(box);
+            if (!window._lmxDomMutedLogged && typeof window._lmxLog === 'function') {
+              window._lmxDomMutedLogged = true;
+              window._lmxLog('INFO', 'Blocked DOM Script error toast (self-check OK)');
+            }
+          }
+        }
+      };
+      if (typeof MutationObserver !== 'undefined') {
+        var obs = new MutationObserver(function (muts) {
+          for (var i = 0; i < muts.length; i++) {
+            var added = muts[i].addedNodes;
+            for (var j = 0; j < added.length; j++) {
+              if (added[j] && added[j].nodeType === 1) killScriptErrDom(added[j]);
+            }
+          }
+        });
+        var startObs = function () {
+          if (document.body) {
+            killScriptErrDom(document.body);
+            obs.observe(document.body, { childList: true, subtree: true });
+          } else {
+            setTimeout(startObs, 50);
+          }
+        };
+        startObs();
+      }
     })();
 
 
@@ -2317,7 +2352,8 @@
       var _this = this;
       try {
         Lampa.SettingsApi.addComponent({ component: 'lmx_guide', icon: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>', name: 'Телегид (XMLTV)' });
-        Lampa.SettingsApi.addParam({ component: 'lmx_guide', param: { name: 'iptv_guide_url', type: 'input', 'default': '' }, field: { name: 'Ссылка на телегид (XMLTV)' } });
+        if (window.Lampa && Lampa.Params) { Lampa.Params.values = Lampa.Params.values || {}; Lampa.Params.values.iptv_guide_url = Lampa.Params.values.iptv_guide_url || {}; }
+        Lampa.SettingsApi.addParam({ component: 'lmx_guide', param: { name: 'iptv_guide_url', type: 'input', values: '', 'default': '' }, field: { name: 'Ссылка на телегид (XMLTV)', description: 'Вставьте прямую ссылку на .xml или .xml.gz файл программы' } });
         Lampa.SettingsApi.addParam({ component: 'lmx_guide', param: { type: 'button' }, field: { name: 'Обновить телегид сейчас' }, onChange: function () { _this.update(true); } });
       } catch (e) {}
       // авто-скачивание 10MB XMLTV при старте отключено против фризов
@@ -6962,7 +6998,6 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           var tRange = (window.iptv_mobile && curP.start && curP.stop) ? (Lampa.Utils.parseTime(curP.start).time + '–' + Lampa.Utils.parseTime(curP.stop).time + ' · ') : '';
           this.group(channel, tRange + Lampa.Utils.shortText(Utils.clear(curP.title), 50));
         }
-
         var target_endless = Compat.endless(function (position) {
           if (position >= program.length) return target_endless ? target_endless.to(position - 1) : null;
           var wrap = document.createElement('div');

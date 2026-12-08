@@ -60,7 +60,64 @@
     } catch (e) { return true; }
   }
 
-  if (Lampa.SettingsApi && typeof Lampa.SettingsApi.addParam === 'function' && !Lampa.SettingsApi._lmxGuarded) { Lampa.SettingsApi._lmxGuarded = true; var _origAddP = Lampa.SettingsApi.addParam.bind(Lampa.SettingsApi); var _seenP = {}; Lampa.SettingsApi.addParam = function (cfg) { var pk = cfg && cfg.component && cfg.param && cfg.param.name ? (cfg.component + ':' + cfg.param.name) : ''; if (pk) { if (_seenP[pk]) return; _seenP[pk] = 1; } return _origAddP(cfg); }; }
+  (function () {
+    if (window._lmxSettingsGuardInstalled) return;
+    window._lmxSettingsGuardInstalled = true;
+    var rules = {
+      suite_start_screen: [['main', 'iptv', 'movie', 'tv', 'cartoons', 'auto_fav'], 'main'],
+      suite_perf_mode: [['lite', 'medium', 'max'], 'lite'],
+      modern_ui_mode: [['lite', 'pro'], 'lite'],
+      modern_ui_accent: [['ice', 'gold', 'emerald', 'rose'], 'ice'],
+      modern_ui_clock_pos: [['tr', 'tl', 'tc', 'br', 'bl'], 'tr'],
+      iptv_card_design: [['adaptive_lite', 'adaptive_pro', 'minimal', 'grid3'], 'adaptive_lite'],
+      iptv_category_ttl: [['0', '15', '30', '120', '-1'], '30'],
+      iptv_channel_sort: [['default', 'name', 'hd', 'hd_alpha'], 'name'],
+      iptv_default_quality: [['best', 'uhd', 'fhd', 'hd', 'sd'], 'hd'],
+      podbor_v2_sort: [['new', 'popularity', 'rating', 'default'], 'new']
+    };
+    function validateAllSettings() {
+      try {
+        for (var k in rules) {
+          var v = String(Lampa.Storage.get(k, rules[k][1]));
+          if (rules[k][0].indexOf(v) < 0) Lampa.Storage.set(k, rules[k][1]);
+        }
+        var off = parseInt(Lampa.Storage.get('iptv_guide_offset', '0'), 10);
+        if (isNaN(off) || off < -12 || off > 12) Lampa.Storage.set('iptv_guide_offset', '0');
+        ['tmdb_movie','tmdb_tv','ru_movie','ru_tv','en_movie','en_tv','cartoons_movie','cartoons_tv','kr_tv','anime_movie','anime_tv'].forEach(function (c) {
+          var sk = 'podbor_v2_' + c;
+          var sv = String(Lampa.Storage.get(sk, c.indexOf('anime') === 0 ? '0' : '2'));
+          if (['0', '1', '2', '3'].indexOf(sv) < 0) Lampa.Storage.set(sk, c.indexOf('anime') === 0 ? '0' : '2');
+        });
+      } catch (e) {}
+    }
+    validateAllSettings();
+    if (Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+      var origCreate = Lampa.Settings.create.bind(Lampa.Settings);
+      Lampa.Settings.create = function (name, params) {
+        validateAllSettings();
+        if (name && Lampa.SettingsApi && Lampa.SettingsApi.components && !Lampa.SettingsApi.components[name]) {
+          if (name === 'lmx_guide' && window.LMXGuide && typeof window.LMXGuide.init === 'function') window.LMXGuide.init();
+        }
+        return origCreate(name, params);
+      };
+    }
+  })();
+
+  if (Lampa.SettingsApi && typeof Lampa.SettingsApi.addParam === 'function' && !Lampa.SettingsApi._lmxGuarded) { Lampa.SettingsApi._lmxGuarded = true; var _origAddP = Lampa.SettingsApi.addParam.bind(Lampa.SettingsApi); var _seenP = {}; Lampa.SettingsApi.addParam = function (cfg) {
+    var pr = cfg && cfg.param;
+    if (pr && pr.name && pr.type === 'select' && pr.values && typeof pr.values === 'object') {
+      try {
+        var curV = String(Lampa.Storage.get(pr.name, ''));
+        if (!curV || !Object.prototype.hasOwnProperty.call(pr.values, curV)) {
+          var defV = (pr['default'] !== undefined && Object.prototype.hasOwnProperty.call(pr.values, String(pr['default']))) ? String(pr['default']) : Object.keys(pr.values)[0];
+          if (defV !== undefined) Lampa.Storage.set(pr.name, defV);
+        }
+      } catch (e) {}
+    }
+    var pk = cfg && cfg.component && pr && pr.name ? (cfg.component + ':' + pr.name) : '';
+    if (pk) { if (_seenP[pk]) return; _seenP[pk] = 1; }
+    return _origAddP(cfg);
+  }; }
   function initSuiteHub() {
     if (!Lampa.SettingsApi) return;
     Lampa.SettingsApi.addComponent({
@@ -174,8 +231,19 @@
             if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Сначала включите этот модуль выше и перезагрузите Lampa');
             return;
           }
+          if (!window._lmxHubBackHooked && Lampa.Settings && Lampa.Settings.listener) {
+            window._lmxHubBackHooked = true;
+            Lampa.Settings.listener.follow('open', function (ev) {
+              if (ev && ev.name === 'main' && window._lmxReturnToHub) {
+                window._lmxReturnToHub = false;
+                setTimeout(function () { Lampa.Settings.create('lampa_suite_hub'); }, 10);
+              }
+            });
+          }
+          window._lmxReturnToHub = true;
           Lampa.Settings.create(s.comp, {
             onBack: function () {
+              window._lmxReturnToHub = false;
               if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('lampa_suite_hub');
               else if (Lampa.Controller && typeof Lampa.Controller.back === 'function') Lampa.Controller.back();
             }
@@ -998,6 +1066,7 @@ function LMGunzip(data){var pos=0;var parts=[];
     }
     return map;
   }
+
   function openPluginsFolder(backTo) {
     var grouped = collectGroupedPlugins();
     var folders = [];
@@ -4929,7 +4998,6 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         if (Locked.find(Locked.format('channel', element))) icons.append(Lampa.Template.js('cub_iptv_icon_lock'));
       }
     }]);
-
     return Icons;
   }();
   Object.assign(Icons.prototype, {
@@ -7417,6 +7485,16 @@ if (Compat.iptvEnabled()) {
     init: init$2
   };
   function init$1() {
+    var fixSel = function (k, allowed, def) {
+      try {
+        var v = String(Lampa.Storage.get(k, def));
+        if (allowed.indexOf(v) < 0) Compat.set(k, def);
+      } catch (e) { Compat.set(k, def); }
+    };
+    fixSel('iptv_card_design', ['adaptive_lite', 'adaptive_pro', 'minimal', 'grid3'], 'adaptive_lite');
+    fixSel('iptv_category_ttl', ['0', '15', '30', '120', '-1'], '30');
+    fixSel('iptv_channel_sort', ['default', 'name', 'hd', 'hd_alpha'], 'name');
+    fixSel('iptv_default_quality', ['best', 'uhd', 'fhd', 'hd', 'sd'], 'hd');
     Lampa.SettingsApi.addComponent({
       component: 'iptv',
       icon: "<svg height=\"36\" viewBox=\"0 0 38 36\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n            <rect x=\"2\" y=\"8\" width=\"34\" height=\"21\" rx=\"3\" stroke=\"white\" stroke-width=\"3\"/>\n            <line x1=\"13.0925\" y1=\"2.34874\" x2=\"16.3487\" y2=\"6.90754\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n            <line x1=\"1.5\" y1=\"-1.5\" x2=\"9.31665\" y2=\"-1.5\" transform=\"matrix(-0.757816 0.652468 0.652468 0.757816 26.197 2)\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n            <line x1=\"9.5\" y1=\"34.5\" x2=\"29.5\" y2=\"34.5\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n        </svg>",

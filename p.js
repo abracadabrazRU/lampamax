@@ -3746,13 +3746,14 @@
             playlist ? resolve(playlist) : reject(e);
           };
           if ((params && params.loading == 'lampa') || data.custom) {
-            _this5[Compat.logged() ? 'm3u' : 'm3uClient'](data.url).then(secuses)["catch"](function (err) {
-              if (Compat.logged()) _this5.m3uClient(data.url).then(secuses)["catch"](error);
+            _this5.m3uClient(data.url).then(secuses)["catch"](function (err) {
+              if (Compat.logged()) _this5.m3u(data.url).then(secuses)["catch"](error);
               else error(err);
             });
           } else {
+            _this5.network.timeout(3000);
             _this5.get('playlist/' + id, true).then(secuses)["catch"](function () {
-              _this5.m3u(data.url).then(secuses)["catch"](error);
+              _this5.m3uClient(data.url).then(secuses)["catch"](error);
             });
           }
         })["catch"](function (e) {
@@ -3779,7 +3780,7 @@
         var loadCUB = function loadCUB() {
           var id = Compat.field('iptv_guide_custom') ? tvg_id : data.channel_id;
           _this6.network.timeout(5000);
-          _this6.network.silent(_this6.api_url + 'program/' + data.channel_id + '/' + data.time + '?full=true', function (result) {
+          if (!data.channel_id) return reject(); _this6.network.silent(_this6.api_url + 'program/' + data.channel_id + '/' + data.time + '?full=true', function (result) {
             var program = result && result.program ? result.program : [];
             DB.rewriteData('epg', id, program)["finally"](resolve.bind(resolve, program));
           }, function (a) {
@@ -4788,7 +4789,7 @@
         var chSig = (channel.url || '') + '|' + (channel.id || '') + '|' + channel.name; this.wait_for = chSig;
         if (this._epgDebounce) clearTimeout(this._epgDebounce);
 
-        if (channel.id || channel.name || Compat.field('iptv_guide_custom')) {
+        if (channel.id || Compat.field('iptv_guide_custom')) {
           this.progm.text(Lampa.Lang.translate('loading') + '...');
           Api.program({
             name: channel.name,

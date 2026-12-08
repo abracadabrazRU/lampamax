@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.5.8';
+  var LAMPAMAX_VER = '1.5.9';
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
     if (/^script\s*error\.?$/i.test(msg) && !(ev && ev.filename)) {
@@ -1486,9 +1486,27 @@
               if (k.indexOf(prefixes[i]) === 0) { localStorage.removeItem(k); break; }
             }
           });
+          localStorage.setItem('iptv_guide_url', '');
+          localStorage.setItem('iptv_guide_plurl', '');
+          var customList = JSON.parse(localStorage.getItem('iptv_playlist_custom') || '[]');
+          if (Array.isArray(customList)) {
+            customList.forEach(function (pl) {
+              if (pl && pl.id) {
+                var defParams = { update: 'none', update_time: 0, loading: 'cub', _cub_try: 0 };
+                localStorage.setItem('iptv_playlist_params_' + pl.id, JSON.stringify(defParams));
+                localStorage.setItem('iptv_sync_params_' + pl.id, JSON.stringify(defParams));
+              }
+            });
+          }
+          if (window._lmxAssert) {
+            window._lmxAssert('CFG_WARN', localStorage.getItem('iptv_guide_url') === '', 'Reset failed: iptv_guide_url not cleared');
+          }
+          if (typeof window._lmxLog === 'function') {
+            window._lmxLog('INFO', 'Full reset executed: IPTV loading & EPG forced to CUB');
+          }
         } catch (e) {}
         if (typeof window._lmxClearIndexedDB === 'function') window._lmxClearIndexedDB();
-        if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Все настройки плагина сброшены — перезагрузка...');
+        if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Все настройки плагина сброшены (EPG: CUB) — перезагрузка...');
         setTimeout(function () { location.reload(); }, 900);
       }
     });
@@ -1980,7 +1998,6 @@
                       nt = a[tt];
                   $ = E(t, d, (1 << nt) - 1) + l[tt], d += nt;
                 }
-
                 var it = y[k(t, d) & Q],
                     et = it >>> 4;
                 it || S(3), d += 15 & it;
@@ -7998,6 +8015,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           default:
             return false;
         }
+
         if (newUrl.indexOf('${') < 0) return this.catchupUrl(newUrl, 'shift');
         return newUrl;
       }
@@ -9687,7 +9705,7 @@ Lampa.Component.add('iptv', Component);
           q.onsuccess = function (ev) {
             try {
               var db = ev.target.result;
-              ['playlist', 'epg', 'epg_channels'].forEach(function (tb) {
+              ['playlist', 'params', 'epg', 'epg_channels'].forEach(function (tb) {
                 if (db.objectStoreNames.contains(tb)) db.transaction(tb, 'readwrite').objectStore(tb).clear();
               });
               db.close();

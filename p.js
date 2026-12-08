@@ -228,7 +228,7 @@
       var stat = {};
       var mirrors = ['imagetmdb.com/', 'nl.imagetmdb.com/', 'de.imagetmdb.com/', 'pl.imagetmdb.com/', 'tmdbimg.bylampa.'+'online/'];
 
-      if (Account && typeof Account.hasPremium === 'function' && Account.hasPremium() && Manifest.cub_domain) {
+      if (Manifest.cub_domain) {
         Arrays.insert(mirrors, 0, 'imagetmdb.' + Manifest.cub_domain + '/');
       }
 
@@ -3357,7 +3357,10 @@
         return new Promise(function (resolve) {
           if (Utils.canUseDB()) {
             DB.getDataAnyCase('params', id).then(function (params) {
-              resolve(fixParams(params));
+              var fixed = fixParams(params);
+              var sp = Sync.loadParams(id);
+              if (sp && Object.keys(sp).length) Lampa.Arrays.extend(fixed, sp);
+              resolve(fixed);
             })["catch"](function () {
               resolve(fixParams(Lampa.Storage.get('iptv_playlist_params_' + id, '{}')));
             });
@@ -3635,14 +3638,7 @@
       return new Promise(function (resolve) {
         DB.getDataAnyCase('playlist', 'list').then(function (cached) {
           var custom = Compat.array('iptv_playlist_custom');
-          if (cached && Array.isArray(cached.list) && cached.list.length) {
-            var out = Lampa.Arrays.clone(cached);
-            out.list = out.list.concat(custom);
-            resolve(out);
-            _this3.network.timeout(3000);
-            _this3.get('list').then(function (fresh) { if (fresh) DB.rewriteData('playlist', 'list', fresh); })["catch"](function () {});
-            return;
-          }
+
           _this3.network.timeout(3000);
           _this3.get('list').then(function (fresh) {
             if (fresh) DB.rewriteData('playlist', 'list', fresh);
@@ -3745,15 +3741,21 @@
           var error = function error(e) {
             playlist ? resolve(playlist) : reject(e);
           };
-          if ((params && params.loading == 'lampa') || data.custom) {
-            _this5.m3uClient(data.url).then(secuses)["catch"](function (err) {
-              if (Compat.logged()) _this5.m3u(data.url).then(secuses)["catch"](error);
-              else error(err);
-            });
-          } else {
-            _this5.network.timeout(3000);
-            _this5.get('playlist/' + id, true).then(secuses)["catch"](function () {
+          if (params && params.loading == 'lampa') {
+            _this5.m3uClient(data.url).then(secuses)["catch"](error);
+          } else if (data.custom) {
+            if (Compat.logged()) {
+              _this5.m3u(data.url).then(secuses)["catch"](function () {
+                _this5.m3uClient(data.url).then(secuses)["catch"](error);
+              });
+            } else {
               _this5.m3uClient(data.url).then(secuses)["catch"](error);
+            }
+          } else {
+            _this5.get('playlist/' + id, true).then(secuses)["catch"](function () {
+              _this5.m3u(data.url).then(secuses)["catch"](function () {
+                _this5.m3uClient(data.url).then(secuses)["catch"](error);
+              });
             });
           }
         })["catch"](function (e) {
@@ -3776,11 +3778,12 @@
       push_key(Utils.clearChannelName(data.name));
       var pr = new Promise(function (resolve, reject) {
         var days = Compat.field('iptv_guide_custom') ? Compat.field('iptv_guide_save') : 3;
-        var tvg_id = data.tvg && data.tvg.id ? data.tvg.id : data.channel_id;
+        var tvg_id = data.tvg && data.tvg.id ? String(data.tvg.id).trim() : data.channel_id;
         var loadCUB = function loadCUB() {
-          var id = Compat.field('iptv_guide_custom') ? tvg_id : data.channel_id;
+          var cid = data.channel_id || tvg_id;
+          var id = Compat.field('iptv_guide_custom') ? tvg_id : cid;
           _this6.network.timeout(5000);
-          if (!data.channel_id) return reject(); _this6.network.silent(_this6.api_url + 'program/' + data.channel_id + '/' + data.time + '?full=true', function (result) {
+          if (!cid) return reject(); _this6.network.silent(_this6.api_url + 'program/' + encodeURIComponent(cid) + '/' + data.time + '?full=true', function (result) {
             var program = result && result.program ? result.program : [];
             DB.rewriteData('epg', id, program)["finally"](resolve.bind(resolve, program));
           }, function (a) {
@@ -3794,29 +3797,30 @@
             call();
           });
         };
-        if (tvg_id) {
-          loadEPG(tvg_id, function () {
-            var tryKey = function tryKey(i) {
-              if (i >= keys.length) return loadCUB();
-              DB.getDataAnyCase('epg_channels', keys[i]).then(function (gu) {
-                if (gu) loadEPG(gu.id, function () { tryKey(i + 1); });else tryKey(i + 1);
-              }, function () {
-                tryKey(i + 1);
-              });
-            };
-            tryKey(0);
-          });
-        } else if (keys.length) {
-          var tryKey2 = function tryKey2(i) {
-            if (i >= keys.length) return loadCUB();
+        var searchByKeys = function (onDone) {
+          if (!keys.length) return onDone();
+          var tryKey = function (i) {
+            if (i >= keys.length) return onDone();
             DB.getDataAnyCase('epg_channels', keys[i]).then(function (gu) {
-              if (gu) loadEPG(gu.id, function () { tryKey2(i + 1); });else tryKey2(i + 1);
-            }, function () {
-              tryKey2(i + 1);
-            });
+              if (gu) loadEPG(gu.id, function () { tryKey(i + 1); }); else tryKey(i + 1);
+            }, function () { tryKey(i + 1); });
           };
-          tryKey2(0);
-        } else reject();
+          tryKey(0);
+        };
+        if (!Compat.field('iptv_guide_custom')) {
+          if (data.channel_id) {
+            loadEPG(data.channel_id, function () {
+              loadCUB();
+            });
+          } else if (tvg_id) {
+            loadEPG(tvg_id, function () { loadCUB(); });
+          } else {
+            searchByKeys(reject);
+          }
+        } else {
+          if (tvg_id) loadEPG(tvg_id, function () { searchByKeys(reject); });
+          else searchByKeys(reject);
+        }
       });
       program_requests[req_key] = pr;
       pr["catch"](function () {})["finally"](function () {
@@ -4789,7 +4793,7 @@
         var chSig = (channel.url || '') + '|' + (channel.id || '') + '|' + channel.name; this.wait_for = chSig;
         if (this._epgDebounce) clearTimeout(this._epgDebounce);
 
-        if (channel.id || Compat.field('iptv_guide_custom')) {
+        if (channel.id || (channel.tvg && channel.tvg.id) || Compat.field('iptv_guide_custom')) {
           this.progm.text(Lampa.Lang.translate('loading') + '...');
           Api.program({
             name: channel.name,
@@ -6175,7 +6179,7 @@
           if (!cache[pKey]) {
             if (Object.keys(cache).length > 60) cache = { none: [] };
             cache[pKey] = [];
-            Api.program({ name: channel.name, channel_id: channel.id, tvg: channel.tvg, time: EPG.time(channel, timeshift) }).then(function (program) { if (cache) cache[pKey] = program; })["finally"](function () {
+            Api.program({ name: channel.name, channel_id: channel.id || (channel.tvg && channel.tvg.id), tvg: channel.tvg, time: EPG.time(channel, timeshift) }).then(function (program) { if (cache) cache[pKey] = program; })["finally"](function () {
               if (!cache) return;
               var prgList = cache[pKey] || [];
               Lampa.Player.programReady({ channel: channel, position: EPG.position(channel, prgList, timeshift), total: prgList.length });
@@ -6190,7 +6194,7 @@
         _this2.hud = new HUD(channel);
         _this2.hud.listener.follow('close', function () { _this2.hud = _this2.hud.destroy(); Lampa.Controller.toggle('player_tv'); });
         _this2.hud.listener.follow('get_program_endless', function () {
-          var endless = _this2.details.playlist(channel, cache[channel.id || 'none'] || [], { onPlay: function (param) { Lampa.Player.close(); _this2.playArchive(param); } });
+          var endless = _this2.details.playlist(channel, cache[channel.id || (channel.tvg && channel.tvg.id) || channel.name || 'none'] || [], { onPlay: function (param) { Lampa.Player.close(); _this2.playArchive(param); } });
           _this2.hud.listener.send('set_program_endless', { endless: endless });
         });
         _this2.hud.listener.follow('action-favorite', function (orig) { Compat.redrawIPTV(); _this2.inner_listener.send('update-favorites'); _this2.inner_listener.send('update-channel-icon', orig); });
@@ -6198,7 +6202,7 @@
         _this2.hud.create();
       };
       data.onPlaylistProgram = function (channel) {
-        var program = cache[channel.id || 'none'] || [];
+        var program = cache[channel.id || (channel.tvg && channel.tvg.id) || channel.name || 'none'] || [];
         if (!program.length) return;
         var html = document.createElement('div'); html.style.lineHeight = '1.4';
         Lampa.Modal.open({ title: '', size: 'medium', html: $(html) });
@@ -6334,7 +6338,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
           document.addEventListener('keydown', onDeskArrowSwitch, true);
         }
         update = false;
-        var timeshift = channel.shift || 0, program = cache[channel.id || 'none'] || [];
+        var timeshift = channel.shift || 0, program = cache[channel.id || (channel.tvg && channel.tvg.id) || channel.name || 'none'] || [];
         var noprog = document.createElement('div'); noprog.addClass('player-panel-iptv-item__prog-load'); noprog.text(Lampa.Lang.translate('iptv_noprogram'));
         container[0].empty().append(noprog);
         if (program.length) {
@@ -6350,7 +6354,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
               var div = document.createElement('div'); div.style.width = EPG.timeline(channel, prog, timeshift) + '%'; timeline.append(div);
               update = function () {
                 var percent = EPG.timeline(channel, prog, timeshift); div.style.width = percent + '%';
-                if (percent >= 100 && cache && cache[channel.id]) { var next = EPG.position(channel, program, timeshift); if (start !== next) Lampa.Player.programReady({ channel: channel, position: next, total: cache[channel.id].length }); }
+                var _pk = channel.id || (channel.tvg && channel.tvg.id) || channel.name; if (percent >= 100 && cache && cache[_pk]) { var next = EPG.position(channel, program, timeshift); if (start !== next) Lampa.Player.programReady({ channel: channel, position: next, total: cache[_pk].length }); }
               };
               item.append(timeline);
             }
@@ -7024,9 +7028,17 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     dcmpStrm = new UnpackStream.Decompress(function (chunk, _final2) {
       utfDecode.push(chunk, _final2);
     });
-    xhr.open('get', url);
-    xhr.responseType = 'text';
-    xhr.overrideMimeType('text\/plain; charset=x-user-defined');
+    var reqUrl = url, triedHttps = false, triedProxy = false;
+    if (window.location && window.location.protocol === 'https:' && reqUrl.indexOf('http://') === 0) {
+      triedHttps = true;
+      reqUrl = 'https://' + reqUrl.slice(7);
+    }
+    var sendReq = function (u) {
+      xhr.open('get', u);
+      xhr.responseType = 'text';
+      xhr.overrideMimeType('text\/plain; charset=x-user-defined');
+      xhr.send();
+    };
 
     xhr.onreadystatechange = function () {
       if (xhr.readyState === 2) {
@@ -7041,6 +7053,15 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     };
 
     xhr.onerror = function () {
+      if (triedHttps && reqUrl !== url) {
+        triedHttps = false;
+        reqUrl = url;
+        return sendReq(reqUrl);
+      }
+      if (!triedProxy && /^https?:\/\//i.test(url)) {
+        triedProxy = true;
+        return sendReq('https://' + 'api.' + 'codetabs.com' + '/v1/' + 'proxy?quest=' + encodeURIComponent(url));
+      }
       parseFinish();
       listener.send('error', { text: 'Error connect (CORS or bad URL)' });
     };
@@ -7055,7 +7076,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       listener.send('error', { text: 'Load timeout' });
     };
 
-    xhr.send();
+    sendReq(reqUrl);
   }
 
   var Parser = {

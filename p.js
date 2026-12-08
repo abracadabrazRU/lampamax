@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.4.7';
+  var LAMPAMAX_VER = '1.5.1';
   (function(){if(typeof Element==='undefined')return;var ep=Element.prototype;if(!ep.addClass)ep.addClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.add(x)});return this};if(!ep.removeClass)ep.removeClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.remove(x)});return this};if(!ep.toggleClass)ep.toggleClass=function(k,f){if(f===undefined)this.classList.toggle(k);else this.classList.toggle(k,!!f);return this};if(!ep.text)ep.text=function(v){if(v===undefined)return this.textContent;this.textContent=v;return this};if(!ep.html)ep.html=function(v){if(v===undefined)return this.innerHTML;this.innerHTML=v;return this};if(!ep.empty)ep.empty=function(){while(this.firstChild)this.removeChild(this.firstChild);return this};if(!ep.find)ep.find=function(q){return this.querySelector(q)};if(!ep.on)ep.on=function(ev,fn){var t=this;String(ev||'').split(/\s+/).forEach(function(e){if(e)t.addEventListener(e,fn)});return this}})();
   window._lmxCopy=function(t,m){var b=function(){var a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;top:0;left:0;opacity:0.01;z-index:999999";document.body.appendChild(a);a.focus();a.select();try{a.setSelectionRange(0,999999)}catch(e){}var ok=document.execCommand("copy");document.body.removeChild(a);if(ok&&Lampa.Noty)Lampa.Noty.show(m||"Скопировано");else if(Lampa.Input)Lampa.Input.edit({title:"Скопируйте код:",value:t,free:true,nosave:true},function(){})};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){if(Lampa.Noty)Lampa.Noty.show(m||"Скопировано")}).catch(b);else b()};window._lmxUtils = {
     prepareUrl: function (u) { return (window._lmxUrlPrepare ? window._lmxUrlPrepare(u) : u); },
@@ -170,11 +170,7 @@
             else arr.shift();
           }
         }
-        if (lvl !== "INFO" && lvl !== "NET_SLOW" && lvl !== "IMG_BROKEN") {
-          flushLogs();
-        } else if (!_saveLogT) {
-          _saveLogT = setTimeout(flushLogs, 1500);
-        }
+        if (!_saveLogT) { _saveLogT = setTimeout(flushLogs, 2000); }
       } catch (e) {}
     }
     var _baseHeap = (window.performance && performance.memory) ? performance.memory.usedJSHeapSize : 0;
@@ -334,34 +330,7 @@
         if (document.body.classList.contains("settings--open")) return "settings";
         return (window.Lampa && Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active()) ? Lampa.Activity.active().component : "unknown";
       }
-      function fpsLoop(nowPerf) {
-        var now = Date.now();
-        var curP = (typeof nowPerf === "number" && nowPerf > 0) ? nowPerf : now;
-        var frameDt = curP - prevFrameTs;
-        prevFrameTs = curP;
-        if (!document.hidden && frameDt > 120 && frameDt < 2500) {
-          jankHits.push({ t: now, dt: Math.round(frameDt) });
-          jankHits = jankHits.filter(function (x) { return now - x.t < 2000; });
-          if (jankHits.length >= 4 && now - lastJankLog > 8000) {
-            var maxDt = jankHits.reduce(function (m, x) { return x.dt > m ? x.dt : m; }, 0);
-            jankHits = [];
-            lastJankLog = now;
-            addLog("JANK_WARN", "UI stutter (" + maxDt + "ms frame spike) on screen: " + getScrName());
-          }
-        }
-        fpsFrames++;
-        if (now - fpsLast >= 5000) {
-          var fps = Math.round((fpsFrames * 1000) / (now - fpsLast));
-          fpsFrames = 0;
-          fpsLast = now;
-          var pmFps = localStorage.getItem("suite_perf_mode") || "lite";
-          var minFps = pmFps === "lite" ? 8 : 12;
-          if (!document.hidden && fps > 0 && fps < minFps) {
-            addLog("FPS_DROP", "Low UI framerate: " + fps + " FPS (perf_mode=" + pmFps + ") on: " + getScrName());
-          }
-        }
-        if (!document.hidden) requestAnimationFrame(fpsLoop);
-      }
+      
 
       // 6. Хлебные крошки последних 8 действий пользователя (USER_TRAIL)
       var userTrail = [];
@@ -526,8 +495,7 @@
           });
         }, { capture: true, passive: true });
       });
-      requestAnimationFrame(fpsLoop);
-
+      
       setInterval(function () {
         if (document.hidden || document.querySelector(".player") || document.querySelector(".keyboard, .simple-keyboard")) { noFocusStreak = 0; return; }
         var isTv = window._lmxUtils && window._lmxUtils.isTV();
@@ -576,27 +544,6 @@
       wrapped._lmxWrapped = true;
       return wrapped;
     };
-
-    if (typeof MutationObserver !== "undefined") {
-      var mutWin = {}, lastFlickerLog = 0;
-      var flkObs = new MutationObserver(function (muts) {
-        if (document.hidden || (isLiteTV() && !document.body.classList.contains("settings--open") && !document.querySelector(".iptv-content"))) return;
-        var now = Date.now();
-        for (var i = 0; i < muts.length; i++) {
-          var t = muts[i].target;
-          if (!t || !t.className || typeof t.className !== "string") continue;
-          if (!/(iptv-|mui-|settings|selectbox|full-start__buttons)/.test(t.className)) continue;
-          var key = t.className.split(/\s+/)[0];
-          if (!mutWin[key] || now - mutWin[key].t > 500) mutWin[key] = { t: now, c: 1 };
-          else mutWin[key].c++;
-          if (mutWin[key].c === 28 && now - lastFlickerLog > 6000) {
-            lastFlickerLog = now;
-            addLog("FLICKER_WARN", "Rapid DOM re-render (28+ mutations/500ms) in ." + key);
-          }
-        }
-      });
-      setTimeout(function () { if (document.body) flkObs.observe(document.body, { childList: true, subtree: true }); }, 1500);
-    }
 
     var lastScrollTs = 0, lastScrollLog = 0;
     document.addEventListener("scroll", function (ev) {
@@ -1256,7 +1203,7 @@
         if (window.Lampa && Lampa.Params) {
           Lampa.Params.values = Lampa.Params.values || {};
           Lampa.Params.values[pr.name] = Object.assign({}, Lampa.Params.values[pr.name] || {}, pr.values);
-          if (typeof Lampa.Params.select === 'function') Lampa.Params.select(pr.name, pr.values, pr['default']);
+          // skip sync select
           if (window._lmxAssert) window._lmxAssert('CFG_WARN', !!Lampa.Params.values[pr.name], 'Params.values missing for: ' + pr.name);
         }
       } catch (e) {}
@@ -1998,6 +1945,7 @@
       function t(t) {
         this.ondata = t;
       }
+
       return t.prototype.push = function (t, n) {
         this.ondata(t, n);
       }, t;
@@ -3261,26 +3209,7 @@
           setTimeout(function () { bindTrailerBtn(document, ev.object.movie); }, 800);
         }
       });
-      var _vTimer = null;
-      if (typeof MutationObserver !== 'undefined' && document.body) {
-        var _mo = new MutationObserver(function (muts) {
-          if (document.hidden || (document.body && (document.body.classList.contains('player--open') || !document.body.classList.contains('mui-color-votes') || (document.body.classList.contains('mui-tv') && document.body.classList.contains('mui-mode-lite'))))) return;
-          var need = false;
-          for (var i = 0; i < muts.length; i++) {
-            var an = muts[i].addedNodes;
-            if (!an || !an.length) continue;
-            for (var j = 0; j < an.length; j++) {
-              var nd = an[j];
-              if (nd.nodeType === 1 && (nd.classList.contains('card') || nd.classList.contains('card__vote') || nd.querySelector('.card__vote'))) { need = true; break; }
-            }
-            if (need) break;
-          }
-          if (!need) return;
-          if (_vTimer) clearTimeout(_vTimer);
-          _vTimer = setTimeout(colorizeVotes, 450);
-        });
-        if (window._muiObserver) { try { window._muiObserver.disconnect(); } catch (e) {} } window._muiObserver = _mo; _mo.observe(document.querySelector(".wrap__content") || document.body, { childList: true, subtree: true });
-      }
+      
 
     }
     try { window.addEventListener('resize', applyTheme); window.addEventListener('orientationchange', function () { setTimeout(applyTheme, 200); }); } catch (e) {}
@@ -3990,7 +3919,7 @@
     return Utils;
   }();
   var Filters = {
-    channels: window._lmxWrapFn('Filters.channels', function channels(list) {
+    channels: function channels(list) {
       var only_hd = Compat.field('iptv_only_hd', false);
       
       var hide_foreign = Compat.field('iptv_hide_foreign', true);
@@ -4024,7 +3953,7 @@
         out.push(channel);
       }
       return Filters.sort(out);
-    }, 45),
+    },
     isOldCartoons: function(ch){if(ch._ioc!==undefined)return ch._ioc;var n=String(ch.name||''),g=String(ch._group_original||ch.group||'');if(!AutoGroups.kidsRx.test(n.toLowerCase())&&!/детск|мульт|kids|child|cartoon|анимац|venera/i.test(g)&&!/^venera/i.test(n))return ch._ioc=false;return ch._ioc=/(^|[^а-яёa-z0-9])(ссср|ussr|советск|союзмульт|vhs|вхс|ретро|retro|ностальг|oldschool|old school|old|vintage|винтаж|classic|классик|50s|60s|70s|80s|90s|50-?х|60-?х|70-?х|80-?х|90-?х|80-?е|90-?е|назад в|привет из|в гостях у сказки|ну, погоди|простоквашино|винни-?пух|чебурашк|крокодил гена|леопольд|карлсон|бременск|фитиль|том и джерри|tom and jerry|утиные истории|чип и дейл|мишки гамми|чудеса на виражах|чёрный плащ|черный плащ|скуби-?ду|пчёлка майя|пчелка майя|розовая пантера|смурфик|суперкрошки|тимон и пумба|вуди вудпекер|аладдин|русалочк|101 далматинец|охотники за привидениями|черепашки-?ниндзя|микки маус|дональд дак|багз банни|looney tunes|флинтстоун)($|[^а-яёa-z0-9])/i.test(n);},
     isRetro: function(ch){if(ch._ir!==undefined)return ch._ir;if(Filters.isOldCartoons(ch))return ch._ir=false;var n=String(ch.name||''),g=String(ch._group_original||ch.group||'');if(!/(^|[^а-яёa-z0-9])(ссср|ussr|советск[а-яё]*|мосфильм|ленфильм|киноклассика|ретро|retro|90-?х|90-?е)($|[^а-яёa-z0-9])/i.test(n)&&(AutoGroups.kidsRx.test(n.toLowerCase())||/детск|мульт|kids|child|cartoon|анимац/i.test(g)||/(202[0-9]|новинк|премьер|^радио |\bfm\b)/i.test(n)))return ch._ir=false;return ch._ir=/(^|[^а-яёa-z0-9])(ссср|ussr|советск|мосфильм|ленфильм|одесск|горького|рижск|беларусьфильм|довженко|свердловск|грузия-?фильм|узбекфильм|казахфильм|госфильмофонд|золотой фонд|золотая коллекция|киноклассика|киноплёнк|кинопленк|старый телевизор|vhs|вхс|ретро|retro|ностальг|oldschool|old school|old|vintage|винтаж|classic|классик|машина времени|далекое и близкое|ля-?минор|мелодия|xx век|20 век|50s|60s|70s|80s|90s|50-?х|60-?х|70-?х|80-?х|90-?х|80-?е|90-?е|назад в|привет из|крутые 90|лихие 90|родом из|сделано в|1941|1945|каламбур|маски шоу|городок|аншлаг|кривое зеркало|фитиль|гайдай|рязанов|данелия|тарковск|меньшов|луи де фюнес|пьер ришар|бельмондо|ален делон|чаплин|высоцкий|цой|день победы|наша победа|шлягер|магнитофон|граммофон|дискотека 70|дискотека 80|дискотека 90|супердискотека|хит 80|хит 90)($|[^а-яёa-z0-9])/i.test(n)||/(^|[^а-яёa-z0-9])(ссср|ussr|ретро|retro|ностальг|vhs|советск|классик|старое кино|архив|эра vhs)($|[^а-яёa-z0-9])/i.test(g);},
     isHD: function isHD(channel) {
@@ -4295,7 +4224,7 @@
     }
   };
   Object.assign(AutoGroups, {
-    apply: window._lmxWrapFn('AutoGroups.apply', function apply(channels) {
+    apply: function apply(channels) {
       var enabled = Compat.field('iptv_auto_groups', true) !== false;
       for (var i = 0; i < channels.length; i++) {
         var c = channels[i];
@@ -4310,7 +4239,7 @@
         }
       }
       return channels;
-    }, 55),
+    },
     subMap: {
       'Кино и Сериалы': {
         order: ['Премиум и Новинки', 'Зарубежное и Жанровое кино', 'Российское кино и сериалы', 'Дорамы и Азия', 'Индия и Турция'],
@@ -4913,7 +4842,7 @@
     }
   };
   Object.assign(Dedup, {
-    apply: window._lmxWrapFn('Dedup.apply', function apply(channels) {
+    apply: function apply(channels) {
       if (!channels || !channels.length) return channels;
       for (var r = 0; r < channels.length; r++) {
         var rc = channels[r];
@@ -5023,7 +4952,7 @@
         out.push(main);
       }
       return out;
-    }, 55),
+    },
     qualityLabel: function qualityLabel(ch) {
       var parts = [Dedup.qlabel(ch._dedup_quality || 'normal')];
       if (ch._dedup_variant) parts.push(ch._dedup_variant);
@@ -5742,14 +5671,8 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
     m3uClient: function m3uClient(url) {
       var _this4 = this;
       return new Promise(function (resolve, reject) {
-        var tryUrl = url;
-        var upgraded = false;
-        if (false) {
-          upgraded = true;
-          tryUrl = 'https://' + url.slice(7);
-        }
         _this4.network.timeout(20000);
-        var load = function load(requestUrl, isRetry) {
+        var load = function load(requestUrl) {
           _this4.network[window.god_enabled ? 'native' : 'silent'](requestUrl, function (str) {
             if (typeof str != 'string' || str.trim().substr(0, 7).toUpperCase() !== "#EXTM3U") {
               return reject(Lampa.Lang.translate('iptv_request_error') + ' [M3UClient Function (The file is not M3U)]');
@@ -5763,14 +5686,6 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               reject(Lampa.Lang.translate('iptv_parse_empty') + ' [M3UClient Function (Parsing m3u failed)]');
             }
           }, function (e) {
-            if (!isRetry && upgraded) {
-              load(url, true);
-              return;
-            }
-            if (isRetry === true && upgraded) {
-              load('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url), 'proxy');
-              return;
-            }
             e = e || {};
             e.from_error = 'M3UClient Function (Failed to load)';
             reject(e);
@@ -5778,7 +5693,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
             dataType: 'text'
           });
         };
-        load(tryUrl, false);
+        load(url);
       });
     },
     playlist: function playlist(data) {
@@ -8997,6 +8912,7 @@ if (Compat.iptvEnabled()) {
       icon: "<svg height=\"36\" viewBox=\"0 0 38 36\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n            <rect x=\"2\" y=\"8\" width=\"34\" height=\"21\" rx=\"3\" stroke=\"white\" stroke-width=\"3\"/>\n            <line x1=\"13.0925\" y1=\"2.34874\" x2=\"16.3487\" y2=\"6.90754\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n            <line x1=\"1.5\" y1=\"-1.5\" x2=\"9.31665\" y2=\"-1.5\" transform=\"matrix(-0.757816 0.652468 0.652468 0.757816 26.197 2)\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n            <line x1=\"9.5\" y1=\"34.5\" x2=\"29.5\" y2=\"34.5\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n        </svg>",
       name: 'IPTV'
     });
+
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { type: 'title' }, field: { name: 'Внешний вид и список' } });
     Lampa.SettingsApi.addParam({
       component: 'iptv',

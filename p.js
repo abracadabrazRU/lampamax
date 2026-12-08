@@ -3760,7 +3760,8 @@
     },
     program: function program(data) {
       var _this6 = this;
-      var mem_id = String(data.tvg && data.tvg.id ? data.tvg.id : (data.channel_id || Utils.clearChannelName(data.name) || data.name || '')).toLowerCase().trim() + '@' + Math.floor((data.time || 0) / 3600000);
+      var rawBaseId = data.tvg && data.tvg.id ? ('id:' + data.tvg.id) : (data.channel_id ? ('cid:' + data.channel_id) : ('nm:' + (data.name || '')));
+      var mem_id = String(rawBaseId).toLowerCase().trim() + '@' + Math.floor((data.time || 0) / 3600000);
       var mem_entry = _epgMemCache.data[mem_id];
       if (mem_entry && (Date.now() - mem_entry.ts < 600000)) return Promise.resolve(mem_entry.list);
       var req_key = mem_id + '/' + data.time;
@@ -3774,28 +3775,30 @@
       push_key(data.name);
       push_key(Utils.clearChannelName(data.name));
       var pr = new Promise(function (resolve, reject) {
-        var days = Compat.field('iptv_guide_custom') ? Compat.field('iptv_guide_save') : 3;
+        var isCustom = !!Compat.field('iptv_guide_custom');
+        var days = isCustom ? Compat.field('iptv_guide_save') : 3;
         var tvg_id = data.tvg && data.tvg.id ? data.tvg.id : data.channel_id;
         var loadCUB = function loadCUB() {
-          var id = Compat.field('iptv_guide_custom') ? tvg_id : data.channel_id; if (!data.channel_id) return reject();
-          _this6.network.timeout(2500);
+          if (isCustom || !data.channel_id) return reject();
+          _this6.network.timeout(4000);
           _this6.network.silent(_this6.api_url + 'program/' + data.channel_id + '/' + data.time + '?full=true', function (result) {
             var program = result && result.program ? result.program : [];
-            if(id)DB.rewriteData('epg',id,program)["finally"](resolve.bind(resolve, program)); else resolve(program);
-          }, function (a) {
-            if (a && a.status == 500 && id) DB.rewriteData('epg', id, [])["finally"](resolve.bind(resolve, []));else reject();
+            if (program.length) DB.rewriteData('epg', data.channel_id, program)["finally"](resolve.bind(resolve, program));
+            else resolve([]);
+          }, function () {
+            reject();
           });
         };
         var loadEPG = function loadEPG(id, call) {
-          DB.getDataAnyCase('epg', id, Compat.field('iptv_guide_custom') ? (60 * 24 * days) : 180).then(function (epg) {
-            if (epg) resolve(epg);else call();
+          DB.getDataAnyCase('epg', id, isCustom ? (60 * 24 * days) : 180).then(function (epg) {
+            if (epg && epg.length) resolve(epg);else call();
           }, function () {
             call();
           });
         };
         var runKeySearch = function runKeySearch() {
           var tryKey = function tryKey(i) {
-            if (i >= keys.length) return data.channel_id ? loadCUB() : reject();
+            if (i >= keys.length) return loadCUB();
             DB.getDataAnyCase('epg_channels', keys[i]).then(function (gu) {
               if (gu) loadEPG(gu.id, function () { tryKey(i + 1); }); else tryKey(i + 1);
             }, function () {
@@ -3809,7 +3812,7 @@
         else reject();
       });
       program_requests[req_key] = pr.then(function (res) {
-        if (mem_id && Array.isArray(res)) {
+        if (mem_id && Array.isArray(res) && res.length) {
           if (_epgMemCache.count > 500) { _epgMemCache = { data: {}, count: 0 }; }
           _epgMemCache.data[mem_id] = { list: res, ts: Date.now() };
           _epgMemCache.count++;
@@ -4681,10 +4684,13 @@
             time = date.getTime() + this.time_offset,
             ofst = parseInt((localStorage.getItem('time_offset') == null ? 'n0' : localStorage.getItem('time_offset')).replace('n', ''), 10);
         date = new Date(time + ofst * 1000 * 60 * 60);
-        var offset = channel.name.match(/(?:^|\s|\()([+-]\d{1,2})(?=\)|\s|$|\s+(?:hd|fhd|uhd|4k|sd|orig))/i);
-        if (offset) {
-          var hrs = parseInt(offset[1], 10);
-          if (hrs >= -12 && hrs <= 14) date = new Date(date.getTime() + hrs * 3600000);
+        var hasExactTvg = channel.tvg && channel.tvg.id && /[+-]\d/.test(String(channel.tvg.id));
+        if (!hasExactTvg) {
+          var offset = channel.name.match(/(?:^|\s|\()([+-]\d{1,2})(?=\)|\s|$|\s+(?:hd|fhd|uhd|4k|sd|orig))/i);
+          if (offset) {
+            var hrs = parseInt(offset[1], 10);
+            if (hrs >= -12 && hrs <= 14) date = new Date(date.getTime() + hrs * 3600000);
+          }
         }
         var result = date.getTime();
         result -= timeshift;
@@ -4784,7 +4790,7 @@
         if (this._epgDebounce) clearTimeout(this._epgDebounce);
 
         if (channel.id || channel.name || Compat.field('iptv_guide_custom')) {
-          var _mKey = String(channel.tvg && channel.tvg.id ? channel.tvg.id : (channel.id || Utils.clearChannelName(channel.name) || channel.name || '')).toLowerCase().trim() + '@' + Math.floor(EPG.time(channel) / 3600000);
+          var _rawBase = channel.tvg && channel.tvg.id ? ('id:' + channel.tvg.id) : (channel.id ? ('cid:' + channel.id) : ('nm:' + (channel.name || ''))); var _mKey = String(_rawBase).toLowerCase().trim() + '@' + Math.floor(EPG.time(channel) / 3600000);
           var _mHit = _epgMemCache.data[_mKey];
           if (_mHit && Array.isArray(_mHit.list)) { if (_mHit.list.length) this.program(channel, _mHit.list); else this.empty(); return; }
           this.progm.text(Lampa.Lang.translate('loading') + '...');
@@ -7083,7 +7089,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       key: "init",
       value: function init() {
         var _this = this;
-        var curG = Compat.field('iptv_guide_url'); if (curG && (curG.indexOf('githubusercontent')>=0 || curG.indexOf('kilvn')>=0 || curG.indexOf('iptvx.one')>=0 || curG.indexOf('epg.one')>=0)) { Compat.set('iptv_guide_url', ''); Compat.set('iptv_guide_custom', false); Compat.set('iptv_guide_updated_status', {}); } if (Compat.field('iptv_guide_update_after_start')) this.update();
+        if (Compat.field('iptv_guide_update_after_start')) this.update();
         if (this.update_timer) clearInterval(this.update_timer);
         this.update_timer = setInterval(function () {
           var st = Compat.object('iptv_guide_updated_status');
@@ -7123,18 +7129,12 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
                 if (c && keys.indexOf(c) < 0) keys.push(c);
               };
               data.channel.names.forEach(push);
-              if (!window._epgChQueue) window._epgChQueue = [];
               keys.forEach(function (name) {
-                window._epgChQueue.push({ k: name, v: { id: data.channel.id, ic: data.channel.icon } });
+                DB.addData('epg_channels', name, {
+                  id: data.channel.id,
+                  ic: data.channel.icon
+                })["catch"](function () {});
               });
-              if (!window._epgChFlushT) {
-                window._epgChFlushT = setTimeout(function flushEpg() {
-                  window._epgChFlushT = null;
-                  var batch = (window._epgChQueue || []).splice(0, 60);
-                  batch.forEach(function (it) { DB.addData('epg_channels', it.k, it.v)["catch"](function () {}); });
-                  if (window._epgChQueue && window._epgChQueue.length) window._epgChFlushT = setTimeout(flushEpg, 80);
-                }, 80);
-              }
             });
 
             if (Lampa.Processing && typeof Lampa.Processing.push === 'function') {

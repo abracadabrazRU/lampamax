@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.6.8';
+  var LAMPAMAX_VER = '1.6.9';
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
     if (/^(?:message:\s*)?script\s*error\.?(?:\s*(?:file|line|url|stack)\s*:[\s\S]*)?$/i.test(msg) && !(ev && ev.filename)) {
@@ -7450,14 +7450,18 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
       this.built_once = false;
       this._current_channels = [];
       this._search_item = null;
-      var applyHdLive = function (btnEl, isDesk) {
-        var cur = !!Compat.field('iptv_only_hd', false);
+      var applyHdLive = function (btnEl, isDesk, srcEvt) {
+        var rawBefore = localStorage.getItem('iptv_only_hd');
+        var cur = (rawBefore === 'true' || rawBefore === '1' || Compat.field('iptv_only_hd', false) === true);
         var nextState = !cur;
         var wasFav = !!(_this0.menu && _this0.menu.querySelector('.favorites--menu-item.active'));
         var prevCat = Pilot.notebook('category');
+        try { localStorage.setItem('iptv_only_hd', nextState ? 'true' : 'false'); } catch (eLs) {}
         Compat.set('iptv_only_hd', nextState);
-        if (window._lmxAssert) window._lmxAssert('UI_FAIL', !!Compat.field('iptv_only_hd', false) === nextState, 'HD button failed to save state');
-        if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'IPTV HD filter toggled -> ' + nextState + ' (mobile=' + (window.iptv_mobile ? 1 : 0) + ')');
+        var chBefore = (_this0._current_channels && _this0._current_channels.length) || 0;
+        if (typeof window._lmxLog === 'function') {
+          window._lmxLog('INFO', 'HD tap (' + (srcEvt || 'btn') + '): ' + cur + ' -> ' + nextState + ' | chBefore=' + chBefore + ' | mob=' + (window.iptv_mobile ? 1 : 0));
+        }
         if (btnEl && btnEl.classList) btnEl.classList.toggle('active', nextState);
         var allHdBtns = document.querySelectorAll('.iptv-menu__hd-toggle, .iptv-menu__hd-desk');
         for (var hi = 0; hi < allHdBtns.length; hi++) allHdBtns[hi].classList.toggle('active', nextState);
@@ -7466,10 +7470,15 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         setTimeout(function () {
           var liveHd = document.querySelector('.iptv-menu__hd-toggle');
           if (liveHd) liveHd.classList.toggle('active', nextState);
-          if (window._lmxAssert && liveHd) {
-            window._lmxAssert('UI_FAIL', liveHd.classList.contains('active') === nextState, 'HD button lost active white highlight');
+          var chAfter = (_this0._current_channels && _this0._current_channels.length) || 0;
+          if (typeof window._lmxLog === 'function') {
+            window._lmxLog('INFO', 'HD result: activeClass=' + (liveHd ? liveHd.classList.contains('active') : 'no_dom') + ' | chAfter=' + chAfter);
           }
-        }, 80);
+          if (window._lmxAssert) {
+            window._lmxAssert('UI_FAIL', !liveHd || liveHd.classList.contains('active') === nextState, 'HD button lost white active state');
+            window._lmxAssert('UI_FAIL', !nextState || chAfter <= chBefore, 'HD filter did not filter channels: ' + chBefore + ' -> ' + chAfter);
+          }
+        }, 120);
         requestAnimationFrame(function () {
           if (!_this0.menu) return;
           var actLi = null;
@@ -7675,10 +7684,45 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           mobToolsWrap.append(mobile_search_button);
 
           var hdBtn = document.createElement('div');
-          hdBtn.addClass('iptv-menu__list-item iptv-menu__hd-toggle selector' + (Compat.field('iptv_only_hd', false) ? ' active' : ''));
+          var isHdInit = (localStorage.getItem('iptv_only_hd') === 'true' || Compat.field('iptv_only_hd', false) === true);
+          hdBtn.addClass('iptv-menu__list-item iptv-menu__hd-toggle selector' + (isHdInit ? ' active' : ''));
           hdBtn.text('HD');
-          bindInstantTap(hdBtn, function () { applyHdLive(hdBtn, false); });
+          bindInstantTap(hdBtn, function () { applyHdLive(hdBtn, false, 'direct'); });
           mobToolsWrap.append(hdBtn);
+          if (!window._lmxGlobalHdDocHook) {
+            window._lmxGlobalHdDocHook = true;
+            var gLock = 0, gSx = 0, gSy = 0;
+            document.addEventListener('touchstart', function (ev) {
+              var t = ev.touches && ev.touches[0];
+              if (t) { gSx = t.clientX; gSy = t.clientY; }
+            }, { capture: true, passive: true });
+            var checkGlobalHdHit = function (ev, evName) {
+              var now = Date.now();
+              if (now - gLock < 650) return;
+              var cx = 0, cy = 0;
+              if (ev.changedTouches && ev.changedTouches[0]) {
+                cx = ev.changedTouches[0].clientX;
+                cy = ev.changedTouches[0].clientY;
+                if (Math.abs(cx - gSx) > 14 || Math.abs(cy - gSy) > 14) return;
+              } else if (typeof ev.clientX === 'number') {
+                cx = ev.clientX;
+                cy = ev.clientY;
+              }
+              if (!cx && !cy) return;
+              var btn = document.querySelector('.iptv-menu__hd-toggle');
+              if (!btn) return;
+              var r = btn.getBoundingClientRect();
+              if (r.width > 0 && r.height > 0 && cx >= r.left - 4 && cx <= r.right + 4 && cy >= r.top - 4 && cy <= r.bottom + 4) {
+                gLock = now;
+                if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                if (ev.stopPropagation) ev.stopPropagation();
+                if (ev.preventDefault) ev.preventDefault();
+                applyHdLive(btn, false, 'doc_' + evName);
+              }
+            };
+            document.addEventListener('touchend', function (ev) { checkGlobalHdHit(ev, 'touchend'); }, true);
+            document.addEventListener('click', function (ev) { checkGlobalHdHit(ev, 'click'); }, true);
+          }
 
           var mgrBtn = document.createElement('div');
           mgrBtn.addClass('iptv-menu__list-item iptv-menu__hd-toggle selector');

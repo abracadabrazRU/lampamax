@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.4.6';
+  var LAMPAMAX_VER = '1.4.7';
   (function(){if(typeof Element==='undefined')return;var ep=Element.prototype;if(!ep.addClass)ep.addClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.add(x)});return this};if(!ep.removeClass)ep.removeClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.remove(x)});return this};if(!ep.toggleClass)ep.toggleClass=function(k,f){if(f===undefined)this.classList.toggle(k);else this.classList.toggle(k,!!f);return this};if(!ep.text)ep.text=function(v){if(v===undefined)return this.textContent;this.textContent=v;return this};if(!ep.html)ep.html=function(v){if(v===undefined)return this.innerHTML;this.innerHTML=v;return this};if(!ep.empty)ep.empty=function(){while(this.firstChild)this.removeChild(this.firstChild);return this};if(!ep.find)ep.find=function(q){return this.querySelector(q)};if(!ep.on)ep.on=function(ev,fn){var t=this;String(ev||'').split(/\s+/).forEach(function(e){if(e)t.addEventListener(e,fn)});return this}})();
   window._lmxCopy=function(t,m){var b=function(){var a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;top:0;left:0;opacity:0.01;z-index:999999";document.body.appendChild(a);a.focus();a.select();try{a.setSelectionRange(0,999999)}catch(e){}var ok=document.execCommand("copy");document.body.removeChild(a);if(ok&&Lampa.Noty)Lampa.Noty.show(m||"Скопировано");else if(Lampa.Input)Lampa.Input.edit({title:"Скопируйте код:",value:t,free:true,nosave:true},function(){})};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){if(Lampa.Noty)Lampa.Noty.show(m||"Скопировано")}).catch(b);else b()};window._lmxUtils = {
     prepareUrl: function (u) { return (window._lmxUrlPrepare ? window._lmxUrlPrepare(u) : u); },
@@ -526,7 +526,6 @@
           });
         }, { capture: true, passive: true });
       });
-      requestAnimationFrame(fpsLoop);
       requestAnimationFrame(fpsLoop);
 
       setInterval(function () {
@@ -1999,7 +1998,6 @@
       function t(t) {
         this.ondata = t;
       }
-
       return t.prototype.push = function (t, n) {
         this.ondata(t, n);
       }, t;
@@ -2098,7 +2096,7 @@
   var cur_time = 0;
   var channel = {}; // Пауза между чанками (снижаем нагрузку на CPU - можно и 0 поставить, но если память не изменяет, то какой-то из браузеров превращал 0 в ~50)
 
-  var maxChunkSize = 4 * 1024;
+  var maxChunkSize = 64 * 1024;
   var string_data = '';
   var percent = -1;
   var this_res = null;
@@ -2113,7 +2111,8 @@
   var listener = Lampa.Subscribe();
 
   function nextChunk() {
-    if (chunk_parse || this_res === null) return;
+    if (chunk_parse) return;
+    if (this_res === null) { setTimeout(nextChunk, 150); return; }
     chunk_parse = true;
     var len = this_res.responseText.length;
     var maxPos = Math.min(cur_pos + maxChunkSize, len);
@@ -2249,7 +2248,7 @@
   }
 
   function requestFrame() {
-    requestAnimationFrame(nextChunk);
+    setTimeout(nextChunk, 25);
   }
 
   function parseStart(url) {
@@ -2345,8 +2344,7 @@
         Lampa.SettingsApi.addParam({ component: 'lmx_guide', param: { name: 'iptv_guide_url', type: 'input', 'default': '' }, field: { name: 'Ссылка на телегид (XMLTV)' } });
         Lampa.SettingsApi.addParam({ component: 'lmx_guide', param: { type: 'button' }, field: { name: 'Обновить телегид сейчас' }, onChange: function () { _this.update(true); } });
       } catch (e) {}
-      var lu = (Lampa.Storage.get('iptv_guide_updated_status', '{}') || {}).time || 0;
-      if (Date.now() - lu > 86400000) setTimeout(function () { _this.update(false); }, 8000);
+      // авто-скачивание 10MB XMLTV при старте отключено против фризов
     },
     auto: function (url) {
       if (!url || typeof url !== 'string' || url.indexOf('http') !== 0) return;
@@ -8999,7 +8997,6 @@ if (Compat.iptvEnabled()) {
       icon: "<svg height=\"36\" viewBox=\"0 0 38 36\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n            <rect x=\"2\" y=\"8\" width=\"34\" height=\"21\" rx=\"3\" stroke=\"white\" stroke-width=\"3\"/>\n            <line x1=\"13.0925\" y1=\"2.34874\" x2=\"16.3487\" y2=\"6.90754\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n            <line x1=\"1.5\" y1=\"-1.5\" x2=\"9.31665\" y2=\"-1.5\" transform=\"matrix(-0.757816 0.652468 0.652468 0.757816 26.197 2)\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n            <line x1=\"9.5\" y1=\"34.5\" x2=\"29.5\" y2=\"34.5\" stroke=\"white\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n        </svg>",
       name: 'IPTV'
     });
-
     Lampa.SettingsApi.addParam({ component: 'iptv', param: { type: 'title' }, field: { name: 'Внешний вид и список' } });
     Lampa.SettingsApi.addParam({
       component: 'iptv',

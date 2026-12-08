@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.6.0';
+  var LAMPAMAX_VER = '1.6.1';
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
     if (/^script\s*error\.?$/i.test(msg) && !(ev && ev.filename)) {
@@ -7430,7 +7430,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         var nextState = !cur;
         var wasFav = !!(_this0.menu && _this0.menu.querySelector('.favorites--menu-item.active'));
         var prevCat = Pilot.notebook('category');
-        Compat.set('iptv_only_hd', nextState);
+        Compat.set('iptv_only_hd', nextState); if (window._lmxAssert) window._lmxAssert('UI_FAIL', !!Compat.field('iptv_only_hd', false) === nextState, 'HD button failed to save state');
         btnEl.toggleClass('active', nextState);
         Compat.noty(Lampa.Lang.translate(nextState ? 'iptv_hd_only_on' : 'iptv_hd_only_off'));
         setTimeout(function () {
@@ -9790,7 +9790,7 @@ Lampa.Component.add('iptv', Component);
     if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === 'function') {
       var origSet = Lampa.Storage.set.bind(Lampa.Storage);
       Lampa.Storage.set = function (k, v) {
-        var devLocalKeys = { suite_perf_mode: 1, suite_cache_mode: 1, suite_start_screen: 1, modern_ui_mode: 1, modern_ui_accent: 1, modern_ui_color_votes: 1, modern_ui_player_clock: 1, iptv_card_design: 1, iptv_default_quality: 1, iptv_only_hd: 1 };
+        var devLocalKeys = { suite_perf_mode: 1, suite_cache_mode: 1, suite_start_screen: 1, modern_ui_mode: 1, modern_ui_accent: 1, modern_ui_color_votes: 1, modern_ui_player_clock: 1, iptv_card_design: 1, iptv_default_quality: 1 };
         if (devLocalKeys[k] && !window._lmxAllowDevOverwrite && localStorage.getItem("suite_protect_dev_settings") !== "false" && localStorage.getItem(k) !== null) {
           var isAct = document.body && (document.body.classList.contains("settings--open") || document.body.classList.contains("selectbox--open"));
           if (!isAct) return;

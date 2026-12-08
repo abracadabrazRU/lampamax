@@ -19,7 +19,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.2.9';
+  var LAMPAMAX_VER = '1.4.2';
   (function(){if(typeof Element==='undefined')return;var ep=Element.prototype;if(!ep.addClass)ep.addClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.add(x)});return this};if(!ep.removeClass)ep.removeClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.remove(x)});return this};if(!ep.toggleClass)ep.toggleClass=function(k,f){if(f===undefined)this.classList.toggle(k);else this.classList.toggle(k,!!f);return this};if(!ep.text)ep.text=function(v){if(v===undefined)return this.textContent;this.textContent=v;return this};if(!ep.html)ep.html=function(v){if(v===undefined)return this.innerHTML;this.innerHTML=v;return this};if(!ep.empty)ep.empty=function(){while(this.firstChild)this.removeChild(this.firstChild);return this};if(!ep.find)ep.find=function(q){return this.querySelector(q)};if(!ep.on)ep.on=function(ev,fn){var t=this;String(ev||'').split(/\s+/).forEach(function(e){if(e)t.addEventListener(e,fn)});return this}})();
   window._lmxCopy=function(t,m){var b=function(){var a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;top:0;left:0;opacity:0.01;z-index:999999";document.body.appendChild(a);a.focus();a.select();try{a.setSelectionRange(0,999999)}catch(e){}var ok=document.execCommand("copy");document.body.removeChild(a);if(ok&&Lampa.Noty)Lampa.Noty.show(m||"Скопировано");else if(Lampa.Input)Lampa.Input.edit({title:"Скопируйте код:",value:t,free:true,nosave:true},function(){})};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){if(Lampa.Noty)Lampa.Noty.show(m||"Скопировано")}).catch(b);else b()};window._lmxUtils = {
     prepareUrl: function (u) { return (window._lmxUrlPrepare ? window._lmxUrlPrepare(u) : u); },
@@ -109,7 +109,34 @@
     pruneOldLogs();
     var _saveLogT = null;
     window.addEventListener("pagehide", function () { if (_saveLogT) { clearTimeout(_saveLogT); flushLogs(); } });
-    document.addEventListener("visibilitychange", function () { if (document.hidden && _saveLogT) { clearTimeout(_saveLogT); flushLogs(); } });
+    // 15. Проверка вёрстки при повороте iPad / iPhone (orientationchange) + контроль видимости фокуса на ТВ
+      var checkLayoutNow = function (why) {
+        try {
+          var btns = document.querySelectorAll(".activity--active .full-start__button, .iptv-menu__head .selector, .navigation-bar__item");
+          for (var i = 0; i < btns.length; i++) {
+            var r = btns[i].getBoundingClientRect();
+            if (r.width > 0 && r.height > 0 && (r.right > window.innerWidth + 4 || r.left < -4)) {
+              addLog("OVERLAP_WARN", "UI clipped (" + why + ") on " + getScrName() + ": " + (btns[i].textContent || btns[i].className).trim().slice(0, 40));
+              break;
+            }
+          }
+        } catch (e) {}
+      };
+      window.addEventListener("orientationchange", function () { setTimeout(function () { checkLayoutNow("rotate"); }, 650); });
+
+      setInterval(function () {
+        if (document.hidden || !(window._lmxUtils && window._lmxUtils.isTV())) return;
+        var f = document.querySelector(".focus");
+        if (f && f.getBoundingClientRect) {
+          var fr = f.getBoundingClientRect();
+          if (fr.width > 0 && fr.height > 0 && (fr.bottom < 0 || fr.top > window.innerHeight)) {
+            addLog("FOCUS_HIDDEN", "Focused element off-screen on TV (" + getScrName() + "): " + (f.textContent || f.className).trim().slice(0, 40));
+            try { f.scrollIntoView({ block: "nearest" }); } catch (e) {}
+          }
+        }
+      }, 3000);
+
+      document.addEventListener("visibilitychange", function () { if (document.hidden && _saveLogT) { clearTimeout(_saveLogT); flushLogs(); } });
     function flushLogs() {
       if (_saveLogT) { clearTimeout(_saveLogT); _saveLogT = null; }
       pruneOldLogs();
@@ -293,10 +320,40 @@
       }, true);
 
       // 5. Авто-лечение потери фокуса пульта на ТВ + замер FPS
-      var noFocusStreak = 0, fpsFrames = 0, fpsLast = Date.now();
-      function fpsLoop() {
-        fpsFrames++;
+      var noFocusStreak = 0, fpsFrames = 0, fpsLast = Date.now(), prevFrameTs = performance.now ? performance.now() : Date.now(), jankHits = [], lastJankLog = 0;
+      var isAncientTV = function () {
+        var ua = navigator.userAgent || "";
+        if (/Orsay|Maple|NetCast|SmartTV201[3-6]|Tizen [23]\.|Web0S.*AppleWebKit\/53[78]/i.test(ua)) return true;
+        var cm = ua.match(/Chrome\/(\d+)/);
+        if (cm && parseInt(cm[1], 10) > 0 && parseInt(cm[1], 10) < 58) return true;
+        if (navigator.deviceMemory && navigator.deviceMemory <= 1) return true;
+        return false;
+      };
+      var isLiteTV = function () {
+        return (window._lmxUtils && window._lmxUtils.isTV()) && (localStorage.getItem("suite_perf_mode") || "lite") === "lite";
+      };
+      function getScrName() {
+        if (document.body.classList.contains("selectbox--open")) return "selectbox";
+        if (document.body.classList.contains("modal--open")) return "modal";
+        if (document.body.classList.contains("settings--open")) return "settings";
+        return (window.Lampa && Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active()) ? Lampa.Activity.active().component : "unknown";
+      }
+      function fpsLoop(nowPerf) {
         var now = Date.now();
+        var curP = (typeof nowPerf === "number" && nowPerf > 0) ? nowPerf : now;
+        var frameDt = curP - prevFrameTs;
+        prevFrameTs = curP;
+        if (!document.hidden && frameDt > 120 && frameDt < 2500) {
+          jankHits.push({ t: now, dt: Math.round(frameDt) });
+          jankHits = jankHits.filter(function (x) { return now - x.t < 2000; });
+          if (jankHits.length >= 4 && now - lastJankLog > 8000) {
+            var maxDt = jankHits.reduce(function (m, x) { return x.dt > m ? x.dt : m; }, 0);
+            jankHits = [];
+            lastJankLog = now;
+            addLog("JANK_WARN", "UI stutter (" + maxDt + "ms frame spike) on screen: " + getScrName());
+          }
+        }
+        fpsFrames++;
         if (now - fpsLast >= 5000) {
           var fps = Math.round((fpsFrames * 1000) / (now - fpsLast));
           fpsFrames = 0;
@@ -304,13 +361,177 @@
           var pmFps = localStorage.getItem("suite_perf_mode") || "lite";
           var minFps = pmFps === "lite" ? 8 : 12;
           if (!document.hidden && fps > 0 && fps < minFps) {
-            addLog("FPS_DROP", "Low UI framerate: " + fps + " FPS (perf_mode=" + pmFps + ")");
+            addLog("FPS_DROP", "Low UI framerate: " + fps + " FPS (perf_mode=" + pmFps + ") on: " + getScrName());
           }
         }
-        if (!document.hidden) requestAnimationFrame(fpsLoop);
-        else setTimeout(function () { fpsLast = Date.now(); fpsFrames = 0; requestAnimationFrame(fpsLoop); }, 2000);
+        if (!document.hidden) { if (!isAncientTV()) requestAnimationFrame(fpsLoop); }
+        else setTimeout(function () { fpsLast = Date.now(); prevFrameTs = performance.now ? performance.now() : Date.now(); fpsFrames = 0; if (!isAncientTV()) requestAnimationFrame(fpsLoop); }, 2000);
       }
-      requestAnimationFrame(fpsLoop);
+
+      // 6. Хлебные крошки последних 8 действий пользователя (USER_TRAIL)
+      var userTrail = [];
+      window._lmxPushTrail = function (step) {
+        try {
+          var d = new Date(), ts = ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+":"+("0"+d.getSeconds()).slice(-2);
+          userTrail.push(ts + " " + String(step || "").slice(0, 70));
+          if (userTrail.length > 8) userTrail.shift();
+        } catch (e) {}
+      };
+      window._lmxGetTrail = function () { return userTrail.slice(); };
+      document.addEventListener("click", function (e) {
+        var el = e && e.target && e.target.closest ? e.target.closest(".selector, .menu__item, .settings-param, .selectbox-item, .full-start__button") : null;
+        if (el) window._lmxPushTrail("Click[" + getScrName() + "]: " + (el.textContent || el.className || "").trim().replace(/\s+/g, " ").slice(0, 35));
+      }, true);
+
+      // 7. Детектор застрявшей кнопки Назад / ESC (BACK_STUCK)
+      var backCheckT = null;
+      document.addEventListener("keydown", function (e) {
+        var c = e && (e.keyCode || e.which);
+        if (c !== 27 && c !== 8 && c !== 461 && c !== 10009) return;
+        var beforeSig = getScrName() + "|" + document.body.className;
+        if (backCheckT) clearTimeout(backCheckT);
+        backCheckT = setTimeout(function () {
+          var afterSig = getScrName() + "|" + document.body.className;
+          if (beforeSig === afterSig && beforeSig.indexOf("main") !== 0) {
+            addLog("BACK_STUCK", "Back key had no effect after 1.3s on: " + getScrName() + " | Trail: " + userTrail.slice(-3).join(" -> "));
+          }
+        }, 1300);
+      }, true);
+
+      // 8. Детектор чёрного экрана в плеере (BLACK_SCREEN) и мёртвых карточек (CARD_DEAD)
+      var blackCheckT = null;
+      setInterval(function () {
+        if (document.hidden) return;
+        var p = document.querySelector(".player");
+        var v = p ? p.querySelector("video") : null;
+        if (p && v && !v.paused && v.currentTime < 0.2) {
+          if (!blackCheckT) blackCheckT = Date.now();
+          else if (Date.now() - blackCheckT > 7500) {
+            blackCheckT = Date.now() + 60000;
+            addLog("BLACK_SCREEN", "Player video stuck at 0s for >7.5s | src=" + (v.currentSrc || v.src || "none").slice(0, 140));
+          }
+        } else {
+          blackCheckT = null;
+        }
+      }, 2000);
+
+      // 9. Детектор пустого поиска (SEARCH_EMPTY) и мёртвых экранов (CARD_DEAD)
+      setTimeout(function () {
+        if (window.Lampa && Lampa.Listener && typeof Lampa.Listener.follow === "function") {
+          Lampa.Listener.follow("activity", function (ev) {
+            if (!ev || ev.type !== "start") return;
+            window._lmxPushTrail("Screen -> " + (ev.component || "?"));
+            if (ev.component === "search" || ev.component === "full") {
+              var compName = ev.component;
+              setTimeout(function () {
+                var act = document.querySelector(".activity--active");
+                if (!act) return;
+                var items = act.querySelectorAll(".card, .full-start__button, .torrent-item, .online-prestige");
+                if (!items.length) {
+                  addLog(compName === "search" ? "SEARCH_EMPTY" : "CARD_DEAD", "Screen rendered 0 interactive items: " + compName);
+                }
+              }, 4500);
+            }
+          });
+        }
+      }, 2000);
+
+      // 10. Определение виновного стороннего плагина (EXT_CONFLICT) при необработанных ошибках
+      window.addEventListener("error", function (ev) {
+        var fn = (ev && ev.filename) || "";
+        if (fn && fn.indexOf("http") === 0 && fn.indexOf("lampamax") === -1 && fn.indexOf("/p.js") === -1 && fn.indexOf("lampa.mx") === -1) {
+          addLog("EXT_CONFLICT", "3rd-party plugin error in " + fn.slice(0, 120) + ": " + (ev.message || "Error"));
+        }
+      }, true);
+
+      // 11. Авто-отправка лога в Telegram при накоплении 3+ критических сбоев за сессию (раз в 24ч)
+      var critSessCount = 0;
+      var origAddLogRef = addLog;
+      addLog = function (lvl, msg) {
+        origAddLogRef(lvl, msg);
+        if (/^(ERR|PROMISE|IPTV_ERR|UI_FAIL|BLACK_SCREEN|BACK_STUCK|EXT_CONFLICT)$/.test(lvl)) {
+          if (++critSessCount === 3) {
+            try {
+              var lastAutoTg = parseInt(localStorage.getItem("lmx_auto_tg_ts") || "0", 10);
+              if (Date.now() - lastAutoTg > 86400000 && typeof window._lmxSendLogsToTg === "function") {
+                localStorage.setItem("lmx_auto_tg_ts", String(Date.now()));
+                setTimeout(function () { window._lmxSendLogsToTg(true); }, 3000);
+              }
+            } catch (e) {}
+          }
+        }
+      };
+      window._lmxLog = addLog;
+
+      // 12. Детектор отсутствия звука в плеере (AUDIO_FAIL)
+      setInterval(function () {
+        if (document.hidden) return;
+        var p = document.querySelector(".player");
+        var v = p ? p.querySelector("video") : null;
+        if (p && v && !v.paused && !v.muted && v.volume > 0 && v.currentTime > 4 && v.videoWidth > 0 && !v._lmxAudioChecked) {
+          var noTracks = (v.audioTracks && v.audioTracks.length === 0);
+          var noBytes = (typeof v.webkitAudioDecodedByteCount === "number" && v.webkitAudioDecodedByteCount === 0);
+          if (noTracks || noBytes) {
+            v._lmxAudioChecked = true;
+            addLog("AUDIO_FAIL", "Video playing without audio (unsupported AC3/DTS) | src=" + (v.currentSrc || v.src || "unknown").slice(0, 140));
+          }
+        }
+      }, 3000);
+
+      // 13. Детектор сломанной вёрстки / выхода кнопок за экран (OVERLAP_WARN)
+      setInterval(function () {
+        if (document.hidden || isLiteTV()) return;
+        try {
+          var btns = document.querySelectorAll(".activity--active .full-start__button, .iptv-menu__head .selector");
+          for (var i = 0; i < btns.length; i++) {
+            var r = btns[i].getBoundingClientRect();
+            if (r.width > 0 && r.height > 0 && (r.right > window.innerWidth + 4 || r.left < -4)) {
+              addLog("OVERLAP_WARN", "UI button clipped off-screen on " + getScrName() + ": " + (btns[i].textContent || btns[i].className).trim().slice(0, 40));
+              break;
+            }
+          }
+        } catch (e) {}
+      }, 12000);
+
+      // 14. Детектор сбоя восстановления после сворачивания приложения (RESUME_FAIL)
+      var hideTs = 0;
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) {
+          hideTs = Date.now();
+        } else if (hideTs > 0) {
+          var awaySec = Math.round((Date.now() - hideTs) / 1000);
+          hideTs = 0;
+          if (awaySec >= 5) {
+            setTimeout(function () {
+              var hasAct = !!document.querySelector(".activity--active");
+              var stuckLoader = !!document.querySelector(".activity__loader[style*='block'], .loading--show");
+              if (!hasAct || stuckLoader) {
+                addLog("RESUME_FAIL", "App resume glitch after " + awaySec + "s background (hasAct=" + hasAct + ", loader=" + stuckLoader + ")");
+              }
+            }, 1500);
+          }
+        }
+      });
+      var lastInputLog = 0;
+      ["keydown", "touchstart", "pointerdown"].forEach(function (evName) {
+        document.addEventListener(evName, function (ev) {
+          if (document.hidden || (isLiteTV() && Date.now() - lastInputLog < 2000)) return;
+          var t0 = performance.now ? performance.now() : Date.now();
+          var targetHint = "";
+          try {
+            var el = ev && ev.target && ev.target.closest ? ev.target.closest(".selector, .settings-param, .selectbox-item, .menu__item") : ev.target;
+            if (el) targetHint = (el.textContent || el.className || "").trim().replace(/\s+/g, " ").slice(0, 40);
+          } catch (e) {}
+          requestAnimationFrame(function () {
+            var lag = Math.round((performance.now ? performance.now() : Date.now()) - t0);
+            if (lag > 260 && Date.now() - lastInputLog > 6000) {
+              lastInputLog = Date.now();
+              addLog("INPUT_LAG", "Slow UI response (" + lag + "ms) on " + getScrName() + (targetHint ? " -> " + targetHint : ""));
+            }
+          });
+        }, { capture: true, passive: true });
+      });
+      if (!isAncientTV()) requestAnimationFrame(fpsLoop);
 
       setInterval(function () {
         if (document.hidden || document.querySelector(".player") || document.querySelector(".keyboard, .simple-keyboard")) { noFocusStreak = 0; return; }
@@ -335,10 +556,83 @@
       }, 2000);
     })();
 
-    var _lmxErrTags = ["ERR","PROMISE","CONSOLE_ERR","PLAYER","IPTV_ERR","EPG_ERR","UI_FAIL","CHANNEL_FAIL","FOLDER_FAIL","PROXY_FAIL","NAV_FAIL","EXT_FAIL","MEM_WARN","DOM_LEAK","FREEZE_WARN","NET_FAIL","NET_SLOW","CFG_WARN","MOD_FAIL","IMG_BROKEN","ROW_EMPTY","LAYOUT_WARN","BUFFER_WARN","STORAGE_FULL","DB_FAIL","CLICK_DEAD","FOCUS_LOST","FPS_DROP","FETCH_ERR","FETCH_FAIL","PROMISE_ERR"];
+    var _lmxErrTags = ["ERR","PROMISE","CONSOLE_ERR","PLAYER","IPTV_ERR","EPG_ERR","UI_FAIL","CHANNEL_FAIL","FOLDER_FAIL","PROXY_FAIL","NAV_FAIL","EXT_FAIL","MEM_WARN","DOM_LEAK","FREEZE_WARN","NET_FAIL","NET_SLOW","CFG_WARN","MOD_FAIL","IMG_BROKEN","ROW_EMPTY","LAYOUT_WARN","BUFFER_WARN","STORAGE_FULL","DB_FAIL","CLICK_DEAD","FOCUS_LOST","FPS_DROP","FETCH_ERR","FETCH_FAIL","PROMISE_ERR","JANK_WARN","INPUT_LAG","BLACK_SCREEN","SEARCH_EMPTY","CARD_DEAD","BACK_STUCK","EXT_CONFLICT","AUDIO_FAIL","OVERLAP_WARN","RESUME_FAIL","FOCUS_HIDDEN","CRASH_RECOVERY","CUB_SYNC_FAIL","FUNC_SLOW","FLICKER_WARN","SCROLL_LAG","DOM_GHOST","ACTION_STALL"];
     var _lmxErrRx = new RegExp("\\[(" + _lmxErrTags.join("|") + ")\\]");
     window._lmxErrTags = _lmxErrTags;
     window._lmxLog = addLog;
+    // === LAMPAMAX INTERNAL PLUGIN PROFILER (v1.4.0) ===
+    window._lmxWrapFn = function (name, fn, warnMs) {
+      if (typeof fn !== "function" || fn._lmxWrapped) return fn;
+      var limit = warnMs || 45;
+      var wrapped = function () {
+        var t0 = performance.now ? performance.now() : Date.now();
+        try {
+          return fn.apply(this, arguments);
+        } catch (err) {
+          addLog("ERR", "Exception in " + name + ": " + (err && err.message ? err.message : err));
+          throw err;
+        } finally {
+          var dt = Math.round((performance.now ? performance.now() : Date.now()) - t0);
+          if (dt > limit) {
+            addLog("FUNC_SLOW", name + " took " + dt + "ms (limit " + limit + "ms)");
+          }
+        }
+      };
+      wrapped._lmxWrapped = true;
+      return wrapped;
+    };
+
+    if (typeof MutationObserver !== "undefined") {
+      var mutWin = {}, lastFlickerLog = 0;
+      var flkObs = new MutationObserver(function (muts) {
+        if (document.hidden || (isLiteTV() && !document.body.classList.contains("settings--open") && !document.querySelector(".iptv-content"))) return;
+        var now = Date.now();
+        for (var i = 0; i < muts.length; i++) {
+          var t = muts[i].target;
+          if (!t || !t.className || typeof t.className !== "string") continue;
+          if (!/(iptv-|mui-|settings|selectbox|full-start__buttons)/.test(t.className)) continue;
+          var key = t.className.split(/\s+/)[0];
+          if (!mutWin[key] || now - mutWin[key].t > 500) mutWin[key] = { t: now, c: 1 };
+          else mutWin[key].c++;
+          if (mutWin[key].c === 28 && now - lastFlickerLog > 6000) {
+            lastFlickerLog = now;
+            addLog("FLICKER_WARN", "Rapid DOM re-render (28+ mutations/500ms) in ." + key);
+          }
+        }
+      });
+      setTimeout(function () { if (document.body) flkObs.observe(document.body, { childList: true, subtree: true }); }, 1500);
+    }
+
+    var lastScrollTs = 0, lastScrollLog = 0;
+    document.addEventListener("scroll", function (ev) {
+      if (document.hidden) return;
+      var now = performance.now ? performance.now() : Date.now();
+      var dt = Math.round(now - lastScrollTs);
+      lastScrollTs = now;
+      if (dt > 140 && dt < 900 && Date.now() - lastScrollLog > 5000) {
+        var el = ev.target;
+        var cls = (el && el.className && typeof el.className === "string") ? el.className.split(/\s+/)[0] : "window";
+        if (/(iptv-|scroll|settings|selectbox|activity)/.test(cls)) {
+          lastScrollLog = Date.now();
+          addLog("SCROLL_LAG", "Scroll stutter (" + dt + "ms gap) inside ." + cls);
+        }
+      }
+    }, { capture: true, passive: true });
+
+    setInterval(function () {
+      if (document.hidden || isLiteTV()) return;
+      try {
+        var checkEls = document.querySelectorAll(".mui-plugins-menu-btn, .mui-custom-trailer, #mui-back-btn[style*='flex'], .iptv-menu__hd-desk");
+        for (var i = 0; i < checkEls.length; i++) {
+          var r = checkEls[i].getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) {
+            addLog("DOM_GHOST", "Plugin element has 0px size: " + (checkEls[i].id || checkEls[i].className).slice(0, 40));
+            break;
+          }
+        }
+      } catch (e) {}
+    }, 10000);
+
     window._lmxAssert = function (tag, cond, msg) {
       try { if (!cond) addLog(tag || "CFG_WARN", msg || "Assertion failed"); } catch (e) {}
       return !!cond;
@@ -353,6 +647,13 @@
       } catch (e) {}
     }, 10000);
     var hwSnap = "TV:" + (window._lmxUtils && window._lmxUtils.isTV() ? 1 : 0) + " | Scr:" + window.innerWidth + "x" + window.innerHeight + " | Cores:" + (navigator.hardwareConcurrency || "?") + " | RAM:" + (navigator.deviceMemory || "?") + "GB";
+    try {
+      if (localStorage.getItem("lmx_boot_ok") === "0") {
+        addLog("CRASH_RECOVERY", "Previous session ended abnormally (OOM/tab crash) | " + hwSnap);
+      }
+      localStorage.setItem("lmx_boot_ok", "0");
+      setTimeout(function () { try { localStorage.setItem("lmx_boot_ok", "1"); } catch (e) {} }, 4500);
+    } catch (e) {}
     addLog("INFO", "LampaMax v" + LAMPAMAX_VER + " started | " + hwSnap + " | UA: " + ua);
     setTimeout(function () {
       try {
@@ -540,7 +841,7 @@
         var arr = (Array.isArray(mapObj[dk]) ? mapObj[dk] : []).map(function (x) { return typeof x === "string" ? x : (x && x.s ? x.s : ""); }).filter(Boolean);
         devSections.push("==============================\nУСТРОЙСТВО: " + dk + " (записей: " + arr.length + ")\n==============================\n" + (arr.length ? arr.join("\n") : "Ошибок нет"));
       });
-      return "=== LAMPAMAX DIAGNOSTIC LOG ===\nDate: " + new Date().toISOString() +
+      var trailStr = (typeof window._lmxGetTrail === "function" && window._lmxGetTrail().length) ? ("\n\n--- LAST USER STEPS ---\n" + window._lmxGetTrail().join("\n")) : "";\n      return "=== LAMPAMAX DIAGNOSTIC LOG ===\nDate: " + new Date().toISOString() +
         (extraNote ? "\nSource: " + extraNote : "") +
         "\nCurrent Device: " + devKey +
         "\nAppVer: " + (window.Lampa && Lampa.Manifest ? Lampa.Manifest.app_digital : "?") +
@@ -956,8 +1257,12 @@
     var pr = cfg && cfg.param;
     if (pr && pr.name && pr.type === 'select' && pr.values && typeof pr.values === 'object') {
       try {
-        if (window.Lampa && Lampa.Params && typeof Lampa.Params.select === 'function') Lampa.Params.select(pr.name, pr.values, pr['default']);
-        else if (window.Lampa && Lampa.Params && Lampa.Params.values) Lampa.Params.values[pr.name] = pr.values;
+        if (window.Lampa && Lampa.Params) {
+          Lampa.Params.values = Lampa.Params.values || {};
+          Lampa.Params.values[pr.name] = Object.assign({}, Lampa.Params.values[pr.name] || {}, pr.values);
+          if (typeof Lampa.Params.select === 'function') Lampa.Params.select(pr.name, pr.values, pr['default']);
+          if (window._lmxAssert) window._lmxAssert('CFG_WARN', !!Lampa.Params.values[pr.name], 'Params.values missing for: ' + pr.name);
+        }
       } catch (e) {}
       try {
         var curV = String(Lampa.Storage.get(pr.name, ''));
@@ -969,6 +1274,9 @@
     }
     var pk = cfg && cfg.component && pr && pr.name ? (cfg.component + ':' + pr.name) : '';
     if (pk) { if (_seenP[pk]) return; _seenP[pk] = 1; }
+    if (cfg && typeof cfg.onChange === 'function' && !cfg.onChange._lmxWrapped && window._lmxWrapFn) {
+      cfg.onChange = window._lmxWrapFn('Setting:' + ((pr && pr.name) || (cfg.field && cfg.field.name) || 'btn'), cfg.onChange, 120);
+    }
     return _origAddP(cfg);
   }; }
   try {
@@ -1558,7 +1866,7 @@ function LMGunzip(data){var pos=0;var parts=[];
     }
     return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
   }
-  function parseXMLTV(text, winStart, winEnd) {
+  var parseXMLTV = window._lmxWrapFn('LMXGuide.parseXMLTV', function parseXMLTV(text, winStart, winEnd) {
     var chans = {}, epg = {}, counts = {}, nameOf = {}, m;
     var offMap = offsetMap(), gOff = globalOffset(), chanOff = {};
     function offFor(id) {
@@ -1615,9 +1923,9 @@ function LMGunzip(data){var pos=0;var parts=[];
       });
     }
     return { chans: chans, epg: epg };
-  }
+  }, 120);
 
-  var Guide = { status: '', updating: false, _timeout: 60000 };
+  var Guide = { status: '', updating: false, _timeout: 15000 };
   function status(s) {
     Guide.status = s;
     try { Lampa.Storage.set('iptv_guide_status', s); } catch (e) {}
@@ -1694,11 +2002,15 @@ function LMGunzip(data){var pos=0;var parts=[];
     }
     var u = String(url);
     var ups = u.indexOf('http://') === 0 ? 'https://' + u.slice(7) : u;
-    var px = 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(url);
-    arm(function () { xud(u, ok, function (e1) {
-      arm(function () { xab(u, ok, function (e2) {
-        arm(function () { tryFetch(ups, ok, function (e3) {
-          arm(function () { xud(px, ok, function (e4) { finish(fail, e1 || e4); }); });
+    var px1 = 'https://corsproxy.io/?' + encodeURIComponent(ups);
+    var px2 = 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(ups);
+    arm(function () { xud(ups, ok, function (e1) {
+      arm(function () { tryFetch(ups, ok, function (e2) {
+        arm(function () { xud(px1, ok, function (e3) {
+          arm(function () { xud(px2, ok, function (e4) {
+            if (typeof window._lmxLog === 'function') window._lmxLog('EPG_ERR', 'EPG download failed: ' + ups + ' | ' + (e4 || e1));
+            finish(fail, e1 || e4);
+          }); });
         }); });
       }); });
     }); });
@@ -1955,7 +2267,7 @@ function LMGunzip(data){var pos=0;var parts=[];
     applyTweaks();
   }
 
-  function collectGroupedPlugins() {
+  var collectGroupedPlugins = window._lmxWrapFn('UI.collectGroupedPlugins', function collectGroupedPlugins() {
     var raw = [];
     try {
       var all = (Lampa.SettingsApi && typeof Lampa.SettingsApi.allComponents === 'function')
@@ -1987,7 +2299,7 @@ function LMGunzip(data){var pos=0;var parts=[];
       }
     }
     return map;
-  }
+  }, 40);
 
   function openPluginsFolder(backTo) {
     var grouped = collectGroupedPlugins();
@@ -2413,7 +2725,6 @@ function LMGunzip(data){var pos=0;var parts=[];
         setField('modern_ui_hide_trailers', false);
         
         setField('modern_ui_clock_pos', 'tr');
-        setField('modern_ui_trailer_source', 'ask');
         applyTheme();
         if (Lampa.Settings && typeof Lampa.Settings.update === 'function') Lampa.Settings.update();
         if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Настройки интерфейса сброшены');
@@ -2519,7 +2830,7 @@ function LMGunzip(data){var pos=0;var parts=[];
       'body.mui-mode-pro .modal__content,body.mui-mode-pro .selectbox__content,body.mui-mode-pro .settings__content,body.mui-mode-pro .player-panel{background:rgb(13,16,25) !important;border:1px solid rgba(255,255,255,0.12) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}',
       'body.mui-mode-pro .player-panel__line-progress{background:var(--mui-accent) !important}',
       'body.mui-mode-pro .settings-param.focus,body.mui-mode-pro .selectbox-item.focus{background:linear-gradient(135deg,#fff 0%,#e2e8f0 100%) !important;color:#07090e !important}',
-      'body.mui-tv.mui-mode-pro .menu,body.mui-tv.mui-mode-pro .full-start__button,body.mui-tv.mui-mode-pro .modal__content,body.mui-tv.mui-mode-pro .selectbox__content,body.mui-tv.mui-mode-pro .settings__content,body.mui-tv.mui-mode-pro .player-panel,body.mui-mobile.mui-mode-pro .modal__content,body.mui-mobile.mui-mode-pro .selectbox__content,body.mui-mobile.mui-mode-pro .settings__content,body.mui-mobile.mui-mode-pro .player-panel,body.mui-tablet.mui-mode-pro .settings__content,body.mui-tablet.mui-mode-pro .selectbox__content{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;background-color:rgba(12,15,24,0.96) !important}body.mui-mobile .settings__content .scroll{-webkit-overflow-scrolling:touch !important}body.mui-mobile .selectbox__content .scroll,body.mui-mobile .modal__content .scroll,body.mui-tablet .selectbox__content .scroll,body.mui-tablet .modal__content .scroll{transform:none !important;-webkit-overflow-scrolling:auto !important}body.mui-mobile .selectbox-item,body.mui-mobile .settings-param{scroll-margin:0 !important;transition:none !important}@media (hover:none),(pointer:coarse){body.mui-mode-pro .settings,body.mui-mode-pro .settings__content,body.mui-mode-pro .selectbox,body.mui-mode-pro .selectbox__content,body.mui-mode-pro .modal,body.mui-mode-pro .modal__content{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;background:rgb(13,16,25) !important}body.mui-mode-pro .settings-param,body.mui-mode-pro .selectbox-item{transition:none !important;box-shadow:none !important}}',
+      'body.mui-tv.mui-mode-pro .menu,body.mui-tv.mui-mode-pro .full-start__button,body.mui-tv.mui-mode-pro .modal__content,body.mui-tv.mui-mode-pro .selectbox__content,body.mui-tv.mui-mode-pro .settings__content,body.mui-tv.mui-mode-pro .player-panel,body.mui-mobile.mui-mode-pro .modal__content,body.mui-mobile.mui-mode-pro .selectbox__content,body.mui-mobile.mui-mode-pro .settings__content,body.mui-mobile.mui-mode-pro .player-panel,body.mui-tablet.mui-mode-pro .settings__content,body.mui-tablet.mui-mode-pro .selectbox__content{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;background-color:rgba(12,15,24,0.96) !important}body.mui-mobile .settings__content .scroll{-webkit-overflow-scrolling:touch !important;transform:none !important}body.mui-mobile .settings__content .scroll__body{transform:none !important}body.mui-mobile .selectbox__content .scroll,body.mui-mobile .modal__content .scroll,body.mui-tablet .selectbox__content .scroll,body.mui-tablet .modal__content .scroll{transform:none !important;-webkit-overflow-scrolling:auto !important}body.mui-mobile .selectbox-item,body.mui-mobile .settings-param{scroll-margin:0 !important;transition:none !important}@media (hover:none),(pointer:coarse){body.mui-mode-pro .settings,body.mui-mode-pro .settings__content,body.mui-mode-pro .selectbox,body.mui-mode-pro .selectbox__content,body.mui-mode-pro .modal,body.mui-mode-pro .modal__content{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;background:rgb(13,16,25) !important}body.mui-mode-pro .settings-param,body.mui-mode-pro .selectbox-item{transition:none !important;box-shadow:none !important}}',
       'body.mui-tv.mui-mode-pro *{transition:none !important}',
       'body.mui-mobile .head__body{padding:0.35em 0.7em !important}','body.mui-mobile .head__actions{gap:0.3em !important}','body.mui-mobile .navigation-bar__body,body.mui-tablet .navigation-bar__body{background:rgba(12,15,24,0.92) !important;border:1px solid rgba(255,255,255,0.12) !important;box-shadow:0 8px 28px rgba(0,0,0,0.55) !important}','body.mui-mode-pro.mui-mobile .navigation-bar__body,body.mui-mode-pro.mui-tablet .navigation-bar__body{-webkit-backdrop-filter:blur(16px) !important;backdrop-filter:blur(16px) !important}','body.mui-mobile .navigation-bar__item.active,body.mui-mobile .navigation-bar__item.focus{color:var(--mui-accent) !important}','body.mui-mobile.mui-portrait .full-start,body.mui-mobile.mui-portrait .full-start-new{padding:0 0.7em !important;margin-top:0 !important}','body.mui-mobile.mui-portrait .full-start__poster img,body.mui-mobile.mui-portrait .full-start-new__poster img{max-height:36vh !important;object-fit:cover !important}','body.mui-mobile.mui-portrait .full-start__buttons,body.mui-mobile.mui-portrait .full-start-new__buttons{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:0.45em !important;width:100% !important}','body.mui-mobile.mui-portrait .full-start__button,body.mui-mobile.mui-portrait .full-start-new__button{width:100% !important;min-width:0 !important;padding:0.65em 0.5em !important;justify-content:center !important;margin:0 !important;overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap !important;box-sizing:border-box !important}','body.mui-mobile.mui-landscape .head{padding:0.4em 1em !important}','body.mui-mobile.mui-landscape .full-start{padding-top:0.5em !important}','body.mui-mobile.mui-landscape .full-start__poster{width:11em !important}','body.mui-mobile.mui-landscape .full-start__title{font-size:1.7em !important}','body.mui-mobile.mui-landscape .full-start__buttons{display:flex !important;flex-wrap:wrap !important;gap:0.5em !important}','body.mui-mobile.mui-landscape .wrap__left,body.mui-mobile.mui-landscape .activity__body{padding-left:env(safe-area-inset-left,0px) !important;padding-right:env(safe-area-inset-right,0px) !important}','body.mui-tablet .full-start__poster{width:14em !important}',
       'body.mui-tablet .full-start__buttons{gap:0.65em !important}'
@@ -3442,7 +3753,7 @@ function LMGunzip(data){var pos=0;var parts=[];
     return Utils;
   }();
   var Filters = {
-    channels: function channels(list) {
+    channels: window._lmxWrapFn('Filters.channels', function channels(list) {
       var only_hd = Compat.field('iptv_only_hd', false);
       
       var hide_foreign = Compat.field('iptv_hide_foreign', true);
@@ -3476,7 +3787,7 @@ function LMGunzip(data){var pos=0;var parts=[];
         out.push(channel);
       }
       return Filters.sort(out);
-    },
+    }, 45),
     isOldCartoons: function(ch){if(ch._ioc!==undefined)return ch._ioc;var n=String(ch.name||''),g=String(ch._group_original||ch.group||'');if(!AutoGroups.kidsRx.test(n.toLowerCase())&&!/детск|мульт|kids|child|cartoon|анимац|venera/i.test(g)&&!/^venera/i.test(n))return ch._ioc=false;return ch._ioc=/(^|[^а-яёa-z0-9])(ссср|ussr|советск|союзмульт|vhs|вхс|ретро|retro|ностальг|oldschool|old school|old|vintage|винтаж|classic|классик|50s|60s|70s|80s|90s|50-?х|60-?х|70-?х|80-?х|90-?х|80-?е|90-?е|назад в|привет из|в гостях у сказки|ну, погоди|простоквашино|винни-?пух|чебурашк|крокодил гена|леопольд|карлсон|бременск|фитиль|том и джерри|tom and jerry|утиные истории|чип и дейл|мишки гамми|чудеса на виражах|чёрный плащ|черный плащ|скуби-?ду|пчёлка майя|пчелка майя|розовая пантера|смурфик|суперкрошки|тимон и пумба|вуди вудпекер|аладдин|русалочк|101 далматинец|охотники за привидениями|черепашки-?ниндзя|микки маус|дональд дак|багз банни|looney tunes|флинтстоун)($|[^а-яёa-z0-9])/i.test(n);},
     isRetro: function(ch){if(ch._ir!==undefined)return ch._ir;if(Filters.isOldCartoons(ch))return ch._ir=false;var n=String(ch.name||''),g=String(ch._group_original||ch.group||'');if(!/(^|[^а-яёa-z0-9])(ссср|ussr|советск[а-яё]*|мосфильм|ленфильм|киноклассика|ретро|retro|90-?х|90-?е)($|[^а-яёa-z0-9])/i.test(n)&&(AutoGroups.kidsRx.test(n.toLowerCase())||/детск|мульт|kids|child|cartoon|анимац/i.test(g)||/(202[0-9]|новинк|премьер|^радио |\bfm\b)/i.test(n)))return ch._ir=false;return ch._ir=/(^|[^а-яёa-z0-9])(ссср|ussr|советск|мосфильм|ленфильм|одесск|горького|рижск|беларусьфильм|довженко|свердловск|грузия-?фильм|узбекфильм|казахфильм|госфильмофонд|золотой фонд|золотая коллекция|киноклассика|киноплёнк|кинопленк|старый телевизор|vhs|вхс|ретро|retro|ностальг|oldschool|old school|old|vintage|винтаж|classic|классик|машина времени|далекое и близкое|ля-?минор|мелодия|xx век|20 век|50s|60s|70s|80s|90s|50-?х|60-?х|70-?х|80-?х|90-?х|80-?е|90-?е|назад в|привет из|крутые 90|лихие 90|родом из|сделано в|1941|1945|каламбур|маски шоу|городок|аншлаг|кривое зеркало|фитиль|гайдай|рязанов|данелия|тарковск|меньшов|луи де фюнес|пьер ришар|бельмондо|ален делон|чаплин|высоцкий|цой|день победы|наша победа|шлягер|магнитофон|граммофон|дискотека 70|дискотека 80|дискотека 90|супердискотека|хит 80|хит 90)($|[^а-яёa-z0-9])/i.test(n)||/(^|[^а-яёa-z0-9])(ссср|ussr|ретро|retro|ностальг|vhs|советск|классик|старое кино|архив|эра vhs)($|[^а-яёa-z0-9])/i.test(g);},
     isHD: function isHD(channel) {
@@ -3747,7 +4058,7 @@ function LMGunzip(data){var pos=0;var parts=[];
     }
   };
   Object.assign(AutoGroups, {
-    apply: function apply(channels) {
+    apply: window._lmxWrapFn('AutoGroups.apply', function apply(channels) {
       var enabled = Compat.field('iptv_auto_groups', true) !== false;
       for (var i = 0; i < channels.length; i++) {
         var c = channels[i];
@@ -3762,7 +4073,7 @@ function LMGunzip(data){var pos=0;var parts=[];
         }
       }
       return channels;
-    },
+    }, 55),
     subMap: {
       'Кино и Сериалы': {
         order: ['Премиум и Новинки', 'Зарубежное и Жанровое кино', 'Российское кино и сериалы', 'Дорамы и Азия', 'Индия и Турция'],
@@ -4365,7 +4676,7 @@ function LMGunzip(data){var pos=0;var parts=[];
     }
   };
   Object.assign(Dedup, {
-    apply: function apply(channels) {
+    apply: window._lmxWrapFn('Dedup.apply', function apply(channels) {
       if (!channels || !channels.length) return channels;
       for (var r = 0; r < channels.length; r++) {
         var rc = channels[r];
@@ -4475,7 +4786,7 @@ function LMGunzip(data){var pos=0;var parts=[];
         out.push(main);
       }
       return out;
-    },
+    }, 55),
     qualityLabel: function qualityLabel(ch) {
       var parts = [Dedup.qlabel(ch._dedup_quality || 'normal')];
       if (ch._dedup_variant) parts.push(ch._dedup_variant);
@@ -6178,7 +6489,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
       setTimeout(function () {
         Compat.layerVisible(_this2.html);
       }, 30);
-      if (this.position === 0 && window.cub_iptv_raw_channels && !window._iptvLogosBgRunning) {
+      if (this.position === 0 && window.cub_iptv_raw_channels && !window._iptvLogosBgRunning && !(navigator.deviceMemory && navigator.deviceMemory <= 1) && !/Orsay|Maple|NetCast|Tizen [23]\./i.test(navigator.userAgent || "")) {
         if (this._bgLogoTimer) clearTimeout(this._bgLogoTimer);
         this._bgLogoTimer = setTimeout(function () {
           var pMode = 'lite';

@@ -476,7 +476,47 @@ function LMGunzip(data){var pos=0;var parts=[];
     return String(n || '').replace(/\s+/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&[a-z]+;/gi, ' ').trim();
   }
   function aliasName(n) {
-    return cleanName(n).replace(/\s*(?:hd|sd|fhd|uhd|4k|hdtv)\s*$/i, '').trim();
+    var s = cleanName(n), m;
+    while (1) {
+      m = s.replace(/\s*(?:hd|fhd|uhd|4k|hdtv|sd|orig)\s*$/i, '').replace(/\s+$/, '');
+      if (m === s) break;
+      s = m;
+    }
+    return s.trim();
+  }
+  function stripJunk(n) {
+    return String(n || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').replace(/[\u00b0\u2116]/g, '').trim();
+  }
+  var L2C = { 'a':'а','b':'б','c':'к','d':'д','e':'е','f':'ф','g':'г','h':'х','i':'и','j':'й','k':'к','l':'л','m':'м','n':'н','o':'о','p':'п','q':'к','r':'р','s':'с','t':'т','u':'у','v':'в','w':'в','x':'х','y':'у','z':'з' };
+  var C2L = { 'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'i','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'h','ц':'ts','ч':'ch','ш':'sh','щ':'sh','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya' };
+  function translitCyr(s) {
+    return s.replace(/shch/gi, 'щ').replace(/sch/gi, 'щ').replace(/(kh|sh|ch|ts|yu|ya|yo|zh|yo)/gi, function (m0) {
+      return ({ 'kh':'х','sh':'ш','ch':'ч','ts':'ц','yu':'ю','ya':'я','yo':'ё','zh':'ж' })[m0.toLowerCase()] || m0;
+    }).replace(/[a-z]/gi, function (c) { return L2C[c.toLowerCase()] || c; });
+  }
+  function translitLat(s) {
+    return s.replace(/[а-яё]/gi, function (c) {
+      var lo = c.toLowerCase(), r = C2L[lo];
+      return r === undefined ? c : r;
+    });
+  }
+  function nameVariants(n) {
+    var out = [], seen = {}, push = function (v) {
+      v = String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      if (v && !seen[v]) { seen[v] = 1; out.push(v); }
+    };
+    var base = cleanName(n);
+    push(base);
+    var nob = stripJunk(base);
+    push(nob);
+    var al = aliasName(base);
+    push(al);
+    push(stripJunk(al));
+    push(translitCyr(al));
+    push(translitLat(al));
+    var alt = translitCyr(stripJunk(al));
+    push(alt);
+    return out;
   }
   function xmltvTime(s) {
     var m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\s*([+-])(\d{2})(\d{2}))?$/.exec(String(s || '').trim());
@@ -499,8 +539,10 @@ function LMGunzip(data){var pos=0;var parts=[];
         if (name) {
           if (!nameOf[id]) nameOf[id] = name;
           if (!chans[name]) chans[name] = { id: id };
-          var al = aliasName(nm[1]).toLowerCase();
-          if (al && al !== name && !chans[al]) chans[al] = { id: id };
+          var vs = nameVariants(nm[1]), vi;
+          for (vi = 0; vi < vs.length; vi++) {
+            if (!chans[vs[vi]]) chans[vs[vi]] = { id: id };
+          }
         }
       }
     }
@@ -533,14 +575,29 @@ function LMGunzip(data){var pos=0;var parts=[];
     Guide.status = s;
     try { Lampa.Storage.set('iptv_guide_status', s); } catch (e) {}
   }
-  function getGuideUrl() {
-    try {
-      var u = Lampa.Storage.get('iptv_guide_url', '');
-      if (u) return String(u).trim();
-    } catch (e) {}
-    return '';
+  var DEFAULT_SOURCES = [
+    'https://iptvx.one/EPG/epg_lite.xml.gz',
+    'https://iptvx.one/EPG/epg.xml.gz',
+    'http://teleguide.info/download/new3/xmltv.xml.gz'
+  ];
+  function collectSources() {
+    var list = [], seen = {};
+    function add(u) {
+      u = String(u || '').trim();
+      if (u && u.indexOf('http') === 0 && !seen[u]) { seen[u] = 1; list.push(u); }
+    }
+    var raw = '';
+    try { raw = Lampa.Storage.get('iptv_guide_url', '') || ''; } catch (e) {}
+    if (raw) String(raw).split(/[\n;]+/).forEach(function (line) {
+      var m = /(https?:\/\/[^\s"';]+)/.exec(line);
+      if (m) add(m[1]);
+    });
+    try { add(Lampa.Storage.get('iptv_guide_plurl', '')); } catch (e) {}
+    DEFAULT_SOURCES.forEach(add);
+    return list;
   }
-  Guide.getUrl = getGuideUrl;
+  Guide.getUrl = collectSources;
+  Guide.variants = function (n) { try { return nameVariants(n); } catch (e) { return []; } };
   function download(url, ok, fail) {
     var u = String(url);
     if (u.indexOf('http://') === 0) u = 'https://' + u.slice(7);
@@ -588,50 +645,56 @@ function LMGunzip(data){var pos=0;var parts=[];
   }
   Guide.update = function (force) {
     if (Guide.updating) return Promise.resolve(false);
-    var url = getGuideUrl();
-    if (!url) { status('Телегид: ссылка не указана'); return Promise.resolve(false); }
+    var sources = collectSources();
+    if (!sources.length) { status('Телегид: нет доступных источников'); return Promise.resolve(false); }
     var last = 0;
     try { last = Lampa.Storage.get('iptv_guide_time', 0); } catch (e) {}
     if (!force && Date.now() - last < DAY) return Promise.resolve(false);
     Guide.updating = true;
-    status('Телегид: загружается...');
     return new Promise(function (resolve) {
-      download(url, function (bytes) {
-        try {
-          var text, parsed, k, np = 0;
-          if (bytes && bytes[0] === 31 && bytes[1] === 139) {
-            var out = LMGunzip(bytes);
-            if (!out) throw new Error('файл не распакован');
-            text = decodeText(out);
-          } else text = decodeText(bytes || new Uint8Array(0));
-          if (!text || text.indexOf('<tv') < 0) throw new Error('это не XMLTV-телегид');
-          parsed = parseXMLTV(text, Date.now() - 12 * 3600000, Date.now() + 5 * DAY);
-          writeData(parsed).then(function () {
-            Guide.updating = false;
-            try { Lampa.Storage.set('iptv_guide_time', Date.now()); } catch (e) {}
-            for (k in parsed.epg) np += parsed.epg[k].length;
-            status('Телегид: ' + Object.keys(parsed.chans).length + ' каналов, ' + np + ' программ');
-            try { if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(Guide.status); } catch (e) {}
-            resolve(true);
-          });
-        } catch (e) {
+      function attempt(idx) {
+        if (idx >= sources.length) {
           Guide.updating = false;
-          status('Ошибка телегида: ' + (e && e.message ? e.message : 'неизвестно'));
+          status('Телегид: все источники недоступны');
           resolve(false);
+          return;
         }
-      }, function (e) {
-        Guide.updating = false;
-        status('Телегид: ошибка сети (' + (e && e.message ? e.message : 'нет доступа') + ')');
-        resolve(false);
-      });
+        status('Телегид: загружается (источник ' + (idx + 1) + ' из ' + sources.length + ')...');
+        download(sources[idx], function (bytes) {
+          try {
+            var text, parsed, k, np = 0;
+            if (bytes && bytes[0] === 31 && bytes[1] === 139) {
+              var out = LMGunzip(bytes);
+              if (!out) throw new Error('файл не распакован');
+              text = decodeText(out);
+            } else text = decodeText(bytes || new Uint8Array(0));
+            if (!text || text.indexOf('<tv') < 0) throw new Error('это не XMLTV-телегид');
+            parsed = parseXMLTV(text, Date.now() - 12 * 3600000, Date.now() + 5 * DAY);
+            if (!Object.keys(parsed.chans).length) throw new Error('в телегиде нет каналов');
+            writeData(parsed).then(function () {
+              Guide.updating = false;
+              try { Lampa.Storage.set('iptv_guide_time', Date.now()); } catch (e) {}
+              for (k in parsed.epg) np += parsed.epg[k].length;
+              status('Телегид: ' + Object.keys(parsed.chans).length + ' каналов, ' + np + ' программ');
+              try { if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(Guide.status); } catch (e) {}
+              resolve(true);
+            });
+          } catch (e) {
+            attempt(idx + 1);
+          }
+        }, function () {
+          attempt(idx + 1);
+        });
+      }
+      attempt(0);
     });
   };
   Guide.auto = function (url) {
     if (!url || typeof url !== 'string' || url.indexOf('http') !== 0) return;
-    var cur = '';
-    try { cur = Lampa.Storage.get('iptv_guide_url', ''); } catch (e) {}
-    if (String(url) !== cur) {
-      try { Lampa.Storage.set('iptv_guide_url', String(url)); } catch (e) {}
+    var prev = '';
+    try { prev = Lampa.Storage.get('iptv_guide_plurl', ''); } catch (e) {}
+    if (String(url) !== prev) {
+      try { Lampa.Storage.set('iptv_guide_plurl', String(url)); } catch (e) {}
       Guide.update(true);
     }
   };
@@ -647,7 +710,7 @@ function LMGunzip(data){var pos=0;var parts=[];
       Lampa.SettingsApi.addParam({
         component: 'lmx_guide',
         param: { name: 'iptv_guide_url', type: 'input', 'default': '' },
-        field: { name: 'Ссылка на телегид (XMLTV)', description: 'Ссылка на .xml или .xml.gz. Если у плейлиста есть x-tvg-url, она подхватится автоматически' }
+        field: { name: 'Ссылка на телегид (XMLTV)', description: 'Можно указать несколько ссылок — каждая с новой строки (пробуются по очереди). Если пусто — работают встроенные источники; ссылка из плейлиста подхватывается автоматически' }
       });
       Lampa.SettingsApi.addParam({
         component: 'lmx_guide',
@@ -4110,11 +4173,21 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           if (idx >= ids.length) {
             var raw_name = data.tvg && data.tvg.name ? data.tvg.name : (data.name || '');
             var names = [];
-            if (raw_name) names.push(String(raw_name).toLowerCase());
             try {
-              var cln = (window._lmxUtils && window._lmxUtils.clearName) ? window._lmxUtils.clearName(raw_name) : String(raw_name).replace(/ hd$| hd |\.hd| sd /gi, ' ').trim();
-              if (cln && names.indexOf(String(cln).toLowerCase()) < 0) names.push(String(cln).toLowerCase());
+              if (window.LMXGuide && typeof LMXGuide.variants === 'function') names = LMXGuide.variants(raw_name);
             } catch (e) {}
+            if (!names || !names.length) names = [];
+            if (raw_name) {
+              var rn0 = String(raw_name).toLowerCase();
+              if (names.indexOf(rn0) < 0) names.unshift(rn0);
+              try {
+                var cln = (window._lmxUtils && window._lmxUtils.clearName) ? window._lmxUtils.clearName(raw_name) : String(raw_name).replace(/ hd$| hd |\.hd| sd /gi, ' ').trim();
+                if (cln) {
+                  var rn1 = String(cln).toLowerCase();
+                  if (names.indexOf(rn1) < 0) names.unshift(rn1);
+                }
+              } catch (e) {}
+            }
             if (!names.length) return resolve([]);
             var tryName = function (ni) {
               if (ni >= names.length) return resolve([]);

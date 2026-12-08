@@ -3787,17 +3787,27 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
 
         var tryLoad = function tryLoad(idx) {
           if (idx >= ids.length) {
-            var tvg_name = data.tvg && data.tvg.name ? data.tvg.name : (data.name || '');
-            if (!tvg_name) return resolve([]);
-            DB.getDataAnyCase('epg_channels', String(tvg_name).toLowerCase()).then(function (gu) {
-              if (gu && gu.id) {
-                DB.getDataAnyCase('epg', gu.id, 60 * 24 * 3).then(function (epg) {
-                  if (epg && Array.isArray(epg) && epg.length) {
-                    DB.rewriteData('epg', ids[0], epg)["finally"](resolve.bind(resolve, epg));
-                  } else resolve([]);
-                }, function () { resolve([]); });
-              } else resolve([]);
-            }, function () { resolve([]); });
+            var raw_name = data.tvg && data.tvg.name ? data.tvg.name : (data.name || '');
+            var names = [];
+            if (raw_name) names.push(String(raw_name).toLowerCase());
+            try {
+              var cln = (window._lmxUtils && window._lmxUtils.clearName) ? window._lmxUtils.clearName(raw_name) : String(raw_name).replace(/ hd$| hd |\.hd| sd /gi, ' ').trim();
+              if (cln && names.indexOf(String(cln).toLowerCase()) < 0) names.push(String(cln).toLowerCase());
+            } catch (e) {}
+            if (!names.length) return resolve([]);
+            var tryName = function (ni) {
+              if (ni >= names.length) return resolve([]);
+              DB.getDataAnyCase('epg_channels', names[ni]).then(function (gu) {
+                if (gu && gu.id) {
+                  DB.getDataAnyCase('epg', gu.id, 60 * 24 * 3).then(function (epg) {
+                    if (epg && Array.isArray(epg) && epg.length) {
+                      DB.rewriteData('epg', gu.id, epg)["finally"](resolve.bind(resolve, epg));
+                    } else tryName(ni + 1);
+                  }, function () { tryName(ni + 1); });
+                } else tryName(ni + 1);
+              }, function () { tryName(ni + 1); });
+            };
+            tryName(0);
             return;
           }
           var cid = ids[idx];
@@ -4787,7 +4797,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         this.wait_for = chSig;
         if (this._epgDebounce) clearTimeout(this._epgDebounce);
 
-        if (channel.id) {
+        if (channel.id || channel.name) {
           this.progm.text(Lampa.Lang.translate('loading') + '...');
           Api.program({
             name: channel.name,
@@ -4811,7 +4821,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           });
         } else {
           this.empty();
-          if (this.desc) { this.desc.html('<div style="opacity:.85;font-size:.95em;color:#fbbf24">CUB EPG: канал без ID</div>'); this.desc.addClass('visible'); }
+          if (this.desc) { this.desc.html('<div style="opacity:.85;font-size:.95em;color:#fbbf24">CUB EPG: нет данных о канале</div>'); this.desc.addClass('visible'); }
         }
       }
     }, {

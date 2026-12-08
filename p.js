@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.5.7';
+  var LAMPAMAX_VER = '1.5.8';
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
     if (/^script\s*error\.?$/i.test(msg) && !(ev && ev.filename)) {
@@ -5837,10 +5837,10 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
             var idCnt = (playlist && playlist.playlist && Array.isArray(playlist.playlist.channels)) ? playlist.playlist.channels.filter(function (c) { return !!c.id; }).length : 0;
             var totalCnt = (playlist && playlist.playlist && Array.isArray(playlist.playlist.channels)) ? playlist.playlist.channels.length : 0;
             var epgVerOk = false;
-            try { epgVerOk = localStorage.getItem('lmx_cub_epg_v157_' + id) === '1'; } catch (e) {}
+            try { epgVerOk = localStorage.getItem('lmx_cub_epg_v158_' + id) === '1'; } catch (e) {}
             if (!epgVerOk && Compat.logged()) {
-              try { localStorage.setItem('lmx_cub_epg_v157_' + id, '1'); } catch (e) {}
-              if (params) params._cub_try = 0;
+              try { localStorage.setItem('lmx_cub_epg_v158_' + id, '1'); } catch (e) {}
+              if (params) { params._cub_try = 0; params.loading = 'cub'; }
             }
             var needCubIds = (!epgVerOk || (totalCnt > 20 && idCnt < Math.min(10, Math.floor(totalCnt * 0.1)))) && params.loading !== 'lampa' && Compat.logged();
             if (!needCubIds && !cubAuto && (params.update_time + (time[params.update] || 0) > Date.now() || params.update == 'none')) return resolve(playlist);

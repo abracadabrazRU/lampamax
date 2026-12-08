@@ -19,7 +19,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.4.3';
+  var LAMPAMAX_VER = '1.4.8';
   (function(){if(typeof Element==='undefined')return;var ep=Element.prototype;if(!ep.addClass)ep.addClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.add(x)});return this};if(!ep.removeClass)ep.removeClass=function(k){var t=this;String(k||'').split(/\s+/).forEach(function(x){if(x)t.classList.remove(x)});return this};if(!ep.toggleClass)ep.toggleClass=function(k,f){if(f===undefined)this.classList.toggle(k);else this.classList.toggle(k,!!f);return this};if(!ep.text)ep.text=function(v){if(v===undefined)return this.textContent;this.textContent=v;return this};if(!ep.html)ep.html=function(v){if(v===undefined)return this.innerHTML;this.innerHTML=v;return this};if(!ep.empty)ep.empty=function(){while(this.firstChild)this.removeChild(this.firstChild);return this};if(!ep.find)ep.find=function(q){return this.querySelector(q)};if(!ep.on)ep.on=function(ev,fn){var t=this;String(ev||'').split(/\s+/).forEach(function(e){if(e)t.addEventListener(e,fn)});return this}})();
   window._lmxCopy=function(t,m){var b=function(){var a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;top:0;left:0;opacity:0.01;z-index:999999";document.body.appendChild(a);a.focus();a.select();try{a.setSelectionRange(0,999999)}catch(e){}var ok=document.execCommand("copy");document.body.removeChild(a);if(ok&&Lampa.Noty)Lampa.Noty.show(m||"Скопировано");else if(Lampa.Input)Lampa.Input.edit({title:"Скопируйте код:",value:t,free:true,nosave:true},function(){})};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){if(Lampa.Noty)Lampa.Noty.show(m||"Скопировано")}).catch(b);else b()};window._lmxUtils = {
     prepareUrl: function (u) { return (window._lmxUrlPrepare ? window._lmxUrlPrepare(u) : u); },
@@ -173,6 +173,13 @@
         }
       } catch (e) {}
     }
+    var isDesktopBrowser = function () {
+      if (localStorage.getItem("suite_deep_diag") === "true") return true;
+      var u = navigator.userAgent || "";
+      var tv = window._lmxUtils && window._lmxUtils.isTV();
+      var mob = /Android|iPhone|iPad|iPod|Mobile/i.test(u) || (navigator.maxTouchPoints > 1);
+      return !tv && !mob;
+    };
     var _baseHeap = (window.performance && performance.memory) ? performance.memory.usedJSHeapSize : 0;
     var _lastTick = Date.now();
     setInterval(function () {
@@ -183,7 +190,7 @@
         var actName = (window.Lampa && Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active()) ? Lampa.Activity.active().component : "unknown";
         addLog("FREEZE_WARN", "UI thread froze for " + Math.round(drift) + "ms on screen: " + actName);
       }
-      var domCnt = document.getElementsByTagName("*").length;
+      var domCnt = isDesktopBrowser() ? document.getElementsByTagName("*").length : 0;
       if (domCnt > 3500) {
         addLog("DOM_LEAK", "High DOM node count: " + domCnt);
       }
@@ -304,7 +311,7 @@
         var t = e.target && e.target.closest ? e.target.closest(".selector, button, .iptv-menu__list-item, .iptv-channel") : e.target;
         if (!t) return;
         var now = Date.now();
-        var domSig = (document.body.className || "") + "|" + document.querySelectorAll(".selector").length;
+        var domSig = (document.body.className || "");
         if (t === lastEl && domSig === lastDomSig) {
           clickTs.push(now);
           clickTs = clickTs.filter(function (x) { return now - x < 2200; });
@@ -364,8 +371,8 @@
             addLog("FPS_DROP", "Low UI framerate: " + fps + " FPS (perf_mode=" + pmFps + ") on: " + getScrName());
           }
         }
-        if (!document.hidden) { if (!isAncientTV()) requestAnimationFrame(fpsLoop); }
-        else setTimeout(function () { fpsLast = Date.now(); prevFrameTs = performance.now ? performance.now() : Date.now(); fpsFrames = 0; if (!isAncientTV()) requestAnimationFrame(fpsLoop); }, 2000);
+        if (!document.hidden) { if (isDesktopBrowser()) requestAnimationFrame(fpsLoop); }
+        else setTimeout(function () { fpsLast = Date.now(); prevFrameTs = performance.now ? performance.now() : Date.now(); fpsFrames = 0; if (isDesktopBrowser()) requestAnimationFrame(fpsLoop); }, 2000);
       }
 
       // 6. Хлебные крошки последних 8 действий пользователя (USER_TRAIL)
@@ -513,7 +520,7 @@
         }
       });
       var lastInputLog = 0;
-      ["keydown", "touchstart", "pointerdown"].forEach(function (evName) {
+      (isDesktopBrowser() ? ["keydown", "touchstart", "pointerdown"] : []).forEach(function (evName) {
         document.addEventListener(evName, function (ev) {
           if (document.hidden || (isLiteTV() && Date.now() - lastInputLog < 2000)) return;
           var t0 = performance.now ? performance.now() : Date.now();
@@ -531,7 +538,7 @@
           });
         }, { capture: true, passive: true });
       });
-      if (!isAncientTV()) requestAnimationFrame(fpsLoop);
+      if (isDesktopBrowser()) requestAnimationFrame(fpsLoop);
 
       setInterval(function () {
         if (document.hidden || document.querySelector(".player") || document.querySelector(".keyboard, .simple-keyboard")) { noFocusStreak = 0; return; }
@@ -600,7 +607,7 @@
           }
         }
       });
-      setTimeout(function () { if (document.body) flkObs.observe(document.body, { childList: true, subtree: true }); }, 1500);
+      setTimeout(function () { if (isDesktopBrowser() && document.body) flkObs.observe(document.body, { childList: true, subtree: true }); }, 1500);
     }
 
     var lastScrollTs = 0, lastScrollLog = 0;
@@ -844,7 +851,7 @@
       var trailStr = (typeof window._lmxGetTrail === "function" && window._lmxGetTrail().length) ? ("\n\n--- LAST USER STEPS ---\n" + window._lmxGetTrail().join("\n")) : "";
       return "=== LAMPAMAX DIAGNOSTIC LOG ===\nDate: " + new Date().toISOString() +
         (extraNote ? "\nSource: " + extraNote : "") +
-        "\nCurrent Device: " + devKey +
+        "\nCurrent Device: " + devKey + "\nDiag Mode: " + (localStorage.getItem("suite_deep_diag") === "true" ? "DEEP (Manual)" : (/Android|iPhone|iPad|iPod|Mobile|Tizen|Web0S|WebOS|SmartTV/i.test(navigator.userAgent || "") ? "LITE (TV/Mobile)" : "FULL (Desktop)")) +
         "\nAppVer: " + (window.Lampa && Lampa.Manifest ? Lampa.Manifest.app_digital : "?") +
         "\nInstalled Plugins: " + (localStorage.getItem("plugins") || "[]") +
         "\nLampaMax Modules: " + JSON.stringify(window.LampaMax && window.LampaMax.list ? window.LampaMax.list() : []) +
@@ -3041,7 +3048,7 @@ function LMGunzip(data){var pos=0;var parts=[];
           }
           if (!need) return;
           if (_vTimer) clearTimeout(_vTimer);
-          _vTimer = setTimeout(colorizeVotes, 450);
+          _vTimer = setTimeout(colorizeVotes, 1200);
         });
         if (window._muiObserver) { try { window._muiObserver.disconnect(); } catch (e) {} } window._muiObserver = _mo; _mo.observe(document.querySelector(".wrap__content") || document.body, { childList: true, subtree: true });
       }
@@ -7991,7 +7998,6 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         this.hud.remove();
       }
     }]);
-
     return HUD;
   }();
   var Channels = function () {

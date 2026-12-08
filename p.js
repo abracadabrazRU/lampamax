@@ -3772,15 +3772,13 @@
         var days = Compat.field('iptv_guide_custom') ? Compat.field('iptv_guide_save') : 3;
         var tvg_id = data.tvg && data.tvg.id ? data.tvg.id : data.channel_id;
         var loadCUB = function loadCUB() {
-          if (Compat.field('iptv_guide_custom')) return reject();
-          var cid = data.channel_id || (data.tvg && data.tvg.id) || '';
-          if (!cid) return reject();
+          var id = Compat.field('iptv_guide_custom') ? tvg_id : data.channel_id;
           _this6.network.timeout(5000);
-          _this6.network.silent(_this6.api_url + 'program/' + encodeURIComponent(cid) + '/' + data.time + '?full=true', function (result) {
+          _this6.network.silent(_this6.api_url + 'program/' + data.channel_id + '/' + data.time + '?full=true', function (result) {
             var program = result && result.program ? result.program : [];
-            DB.rewriteData('epg', cid, program)["finally"](resolve.bind(resolve, program));
+            DB.rewriteData('epg', id, program)["finally"](resolve.bind(resolve, program));
           }, function (a) {
-            if (a && a.status == 500) DB.rewriteData('epg', cid, [])["finally"](resolve.bind(resolve, []));else reject();
+            if (a && a.status == 500) DB.rewriteData('epg', id, [])["finally"](resolve.bind(resolve, []));else reject();
           });
         };
         var loadEPG = function loadEPG(id, call) {
@@ -6068,7 +6066,7 @@
           if (!this.raw_channels && Array.isArray(data.playlist.channels)) {
             this.raw_channels = data.playlist.channels.slice();
             window.cub_iptv_raw_channels = this.raw_channels;
-            if (this.raw_channels.length) { var _rc = this.raw_channels; setTimeout(function () { try { Guide.setChannels(_rc);  } catch (ge) {} }, 1500); }
+            
           }
           if (this.raw_channels) {
             var work = this.raw_channels.slice();
@@ -6991,91 +6989,66 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     parseFinish();
     channel = {};
     var chOrProgRegExp;
+
     try {
       chOrProgRegExp = new RegExp('\\s*<(programme|channel)(\\s+([^>]+)?)?>(.*?)<\\/\\1\\s*>\\s*', 'gs');
     } catch (e) {
       chOrProgRegExp = new RegExp('\\s*<(programme|channel)(\\s+([^>]+)?)?>((.|\\n)*?)<\\/\\1\\s*>\\s*', 'g');
     }
+
     cur_time = unixtime();
     listener.send('start');
-    var processBytes = function (u8) {
-      var utfDecode = new UnpackStream.DecodeUTF8(function (data, _final) {
-        string_data += data;
-        string_data = string_data.replace(chOrProgRegExp, function (match, p1, p2, p3, p4) {
-          if (p1 === 'channel') parseChannel(parseParams(p3), p4);
-          else parseProgramme(parseParams(p3), p4);
-          return '';
-        });
+    var xhr = new XMLHttpRequest();
+    var utfDecode = new UnpackStream.DecodeUTF8(function (data, _final) {
+      string_data += data;
+      var lenStart = string_data.length;
+      string_data = string_data.replace(chOrProgRegExp, function (match, p1, p2, p3, p4) {
+        if (p1 === 'channel') parseChannel(parseParams(p3), p4);else parseProgramme(parseParams(p3), p4);
+        return '';
       });
-      var dcmp = new UnpackStream.Decompress(function (chunk, _final2) {
-        utfDecode.push(chunk, _final2);
-      });
-      var step = 65536, pos = 0;
-      function pump() {
-        if (!u8) return;
-        var end = Math.min(pos + step, u8.length);
-        var fin = end >= u8.length;
-        try {
-          dcmp.push(u8.subarray(pos, end), fin);
-        } catch (err) {
-          parseFinish();
-          listener.send('error', { text: (err && err.message) || 'Ошибка распаковки EPG' });
-          return;
-        }
-        pos = end;
-        listener.send('percent', { percent: u8.length ? (pos * 100 / u8.length) : 100 });
-        if (fin) {
-          parseFinish();
-          listener.send('end', { time: unixtime() - cur_time, channel: channel });
-          channel = {};
-        } else {
-          setTimeout(pump, 0);
-        }
+
+      if (lenStart === string_data.length && lenStart > 204800) {
+        var text = 'Bad xml.gz file';
+        if (!load_end) xhr.abort();
+        parseFinish();
+        listener.send('error', { text: text });
       }
-      pump();
+    });
+    dcmpStrm = new UnpackStream.Decompress(function (chunk, _final2) {
+      utfDecode.push(chunk, _final2);
+    });
+    xhr.open('get', url);
+    xhr.responseType = 'text';
+    xhr.overrideMimeType('text\/plain; charset=x-user-defined');
+
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState === 2) {
+        content_length = xhr.getResponseHeader('content-length') || content_length;
+        requestFrame();
+      }
     };
 
-    var loadViaFetch = function (reqUrl, triedProxy) {
-      if (typeof fetch === 'function') {
-        fetch(reqUrl).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.arrayBuffer();
-        }).then(function (buf) {
-          processBytes(new Uint8Array(buf));
-        })["catch"](function (err) {
-          if (!triedProxy && /^https?:\/\//i.test(url)) {
-            loadViaFetch('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url), true);
-          } else {
-            parseFinish();
-            listener.send('error', { text: (err && err.message) || 'Ошибка загрузки EPG' });
-          }
-        });
-      } else {
-        var xhr = new XMLHttpRequest();
-        xhr.open('GET', reqUrl, true);
-        xhr.responseType = 'arraybuffer';
-        xhr.onload = function () {
-          if (xhr.status >= 200 && xhr.status < 300 && xhr.response) {
-            processBytes(new Uint8Array(xhr.response));
-          } else if (!triedProxy && /^https?:\/\//i.test(url)) {
-            loadViaFetch('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url), true);
-          } else {
-            parseFinish();
-            listener.send('error', { text: 'HTTP ' + xhr.status });
-          }
-        };
-        xhr.onerror = function () {
-          if (!triedProxy && /^https?:\/\//i.test(url)) {
-            loadViaFetch('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url), true);
-          } else {
-            parseFinish();
-            listener.send('error', { text: 'Error connect (CORS or bad URL)' });
-          }
-        };
-        xhr.send();
-      }
+    xhr.onload = xhr.onprogress = function (e) {
+      this_res = this;
+      load_end = e.type === 'load';
     };
-    loadViaFetch(url, false);
+
+    xhr.onerror = function () {
+      parseFinish();
+      listener.send('error', { text: 'Error connect (CORS or bad URL)' });
+    };
+
+    xhr.onabort = function () {
+      parseFinish();
+      listener.send('error', { text: 'Load abort' });
+    };
+
+    xhr.ontimeout = function () {
+      parseFinish();
+      listener.send('error', { text: 'Load timeout' });
+    };
+
+    xhr.send();
   }
 
   var Parser = {

@@ -3742,14 +3742,15 @@
             playlist ? resolve(playlist) : reject(e);
           };
           if ((params && params.loading == 'lampa') || data.custom) {
-            _this5.m3uClient(data.url).then(secuses)["catch"](function (err) {
-              if (Compat.logged()) _this5.m3u(data.url).then(secuses)["catch"](error);
+            _this5[Compat.logged() ? 'm3u' : 'm3uClient'](data.url).then(secuses)["catch"](function (err) {
+              if (Compat.logged()) _this5.m3uClient(data.url).then(secuses)["catch"](error);
               else error(err);
             });
           } else {
-            _this5.network.timeout(3000);
             _this5.get('playlist/' + id, true).then(secuses)["catch"](function () {
-              _this5.m3uClient(data.url).then(secuses)["catch"](error);
+              _this5.m3u(data.url).then(secuses)["catch"](function () {
+                _this5.m3uClient(data.url).then(secuses)["catch"](error);
+              });
             });
           }
         })["catch"](function (e) {
@@ -3780,10 +3781,11 @@
         var tvg_id = data.tvg && data.tvg.id ? data.tvg.id : data.channel_id;
         var loadCUB = function loadCUB() {
           if (isCustom || !data.channel_id) return reject();
-          _this6.network.timeout(4000);
+          var id = data.channel_id;
+          _this6.network.timeout(5000);
           _this6.network.silent(_this6.api_url + 'program/' + data.channel_id + '/' + data.time + '?full=true', function (result) {
             var program = result && result.program ? result.program : [];
-            if (program.length) DB.rewriteData('epg', data.channel_id, program)["finally"](resolve.bind(resolve, program));
+            if (program.length) DB.rewriteData('epg', id, program)["finally"](resolve.bind(resolve, program));
             else resolve([]);
           }, function () {
             reject();
@@ -7128,6 +7130,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
                 var c = Utils.clearChannelName(n || '').toLowerCase();
                 if (c && keys.indexOf(c) < 0) keys.push(c);
               };
+              push(data.channel.id);
               data.channel.names.forEach(push);
               keys.forEach(function (name) {
                 DB.addData('epg_channels', name, {
@@ -7716,7 +7719,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     Templates.init();
     Settings.init();
     EPG.init();
-    setTimeout(function () { try { Guide.init(); } catch (ge) {} }, 4000);
+    Guide.init();
     Lampa.Component.add('iptv', Component);
 
     window._iptvBgWarmup = function (onFinish) {

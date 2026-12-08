@@ -561,16 +561,17 @@ function LMGunzip(data){var pos=0;var parts=[];
   }
   function writeData(parsed) {
     return new Promise(function (resolve) {
-      if (!Lampa.DB || typeof Lampa.DB.rewriteData !== 'function') return resolve(false);
+      var dbi = (window._lmxIptvDB && typeof window._lmxIptvDB.rewriteData === 'function') ? window._lmxIptvDB : null;
+      if (!dbi) return resolve(false);
       var jobs = [], nm, pid;
       for (nm in parsed.chans) {
         (function (k) {
-          jobs.push(Promise.resolve(Lampa.DB.rewriteData('epg_channels', k, parsed.chans[k]))["catch"](function () {}));
+          jobs.push(Promise.resolve(dbi.rewriteData('epg_channels', k, parsed.chans[k]))["catch"](function () {}));
         })(nm);
       }
       for (pid in parsed.epg) {
         (function (id) {
-          jobs.push(Promise.resolve(Lampa.DB.rewriteData('epg', id, parsed.epg[id]))["catch"](function () {}));
+          jobs.push(Promise.resolve(dbi.rewriteData('epg', id, parsed.epg[id]))["catch"](function () {}));
         })(pid);
       }
       Promise.all(jobs).then(function () { resolve(true); }, function () { resolve(true); });
@@ -3617,6 +3618,8 @@ function LMGunzip(data){var pos=0;var parts=[];
       deleteData: function deleteData() { return Promise.resolve(); }
     };
   }
+
+  try { window._lmxIptvDB = DB; } catch (e) {}
 
   DB.openDatabase().then(function () {
     Favorites.load();

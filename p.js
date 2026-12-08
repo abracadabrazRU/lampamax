@@ -542,71 +542,45 @@ function LMGunzip(data){var pos=0;var parts=[];
   }
   Guide.getUrl = getGuideUrl;
   function download(url, ok, fail) {
-    var orig = String(url);
-    var first = orig;
-    if (window.location && window.location.protocol === 'https:' && orig.indexOf('http://') === 0) first = 'https://' + orig.slice(7);
-    var attempts = [first, 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(orig)];
-    var step = function (i) {
-      if (i >= attempts.length) { fail(new Error('нет доступа (CORS/сеть)')); return; }
-      var cur = attempts[i], done = false;
-      var next = function (err) { if (!done) { done = true; step(i + 1); } };
-      var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 60000) : null;
-      var grab = function () {
-        if (typeof fetch === 'function') {
-          try {
-            fetch(cur, ctrl ? { signal: ctrl.signal } : undefined).then(function (r) {
-              if (!r.ok) { next(new Error('HTTP ' + r.status)); return null; }
-              return r.arrayBuffer();
-            }).then(function (b) {
-              if (timer) clearTimeout(timer);
-              if (b !== null) ok(new Uint8Array(b));
-            })["catch"](function (e) {
-              if (timer) clearTimeout(timer);
-              next(e);
-            });
-            return;
-          } catch (e) { next(e); return; }
-        }
+    var u = String(url);
+    if (u.indexOf('http://') === 0) u = 'https://' + u.slice(7);
+    function tryFetch(tu, okcb, failcb) {
+      if (typeof fetch === 'function') {
+        fetch(tu).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.arrayBuffer();
+        }).then(function (b) { okcb(new Uint8Array(b)); })["catch"](function (e) { failcb(e && e.message ? e.message : 'сеть'); });
+      } else {
         try {
           var x = new XMLHttpRequest();
-          x.open('GET', cur, true);
-          if ('responseType' in x) x.responseType = 'arraybuffer';
+          x.open('GET', tu, true);
+          x.responseType = 'arraybuffer';
           x.timeout = 60000;
-          x.onload = function () {
-            if (timer) clearTimeout(timer);
-            if (x.status && x.status >= 400) { next(new Error('HTTP ' + x.status)); return; }
-            var resp = x.response;
-            if (!resp || !('responseType' in x) || x.responseType === 'text') {
-              var txt = x.responseText || '', ab = new Uint8Array(txt.length);
-              for (var j = 0; j < txt.length; j++) ab[j] = txt.charCodeAt(j) & 255;
-              ok(ab); return;
-            }
-            ok(new Uint8Array(resp));
-          };
-          x.onerror = function () { if (timer) clearTimeout(timer); next(new Error('сеть/CORS')); };
-          x.ontimeout = function () { if (timer) clearTimeout(timer); next(new Error('таймаут')); };
+          x.onload = function () { okcb(new Uint8Array(x.response)); };
+          x.onerror = function () { failcb('нет доступа (CORS/сеть)'); };
+          x.ontimeout = function () { failcb('таймаут'); };
           x.send();
-        } catch (e) { if (timer) clearTimeout(timer); next(e); }
-      };
-      grab();
-    };
-    step(0);
+        } catch (e) { failcb('нет доступа (CORS/сеть)'); }
+      }
+    }
+    tryFetch(u, ok, function (e1) {
+      var px = 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(url);
+      tryFetch(px, ok, function (e2) { fail(e1 || e2); });
+    });
   }
-
   function writeData(parsed) {
     return new Promise(function (resolve) {
-      var _db = window._lmxIptvDB;
-      if (!_db || typeof _db.rewriteData !== 'function') { try { Lampa.Storage.set('iptv_guide_status', 'Телегид: база недоступна'); } catch (e) {} Guide.status = 'Телегид: база недоступна'; return resolve(false); }
+      var _lmxdb = window._lmxIptvDB;
+      if (!_lmxdb || typeof _lmxdb.rewriteData !== 'function') return resolve(false);
       var jobs = [], nm, pid;
       for (nm in parsed.chans) {
         (function (k) {
-          jobs.push(Promise.resolve(_db.rewriteData('epg_channels', k, parsed.chans[k]))["catch"](function () {}));
+          jobs.push(Promise.resolve(_lmxdb.rewriteData('epg_channels', k, parsed.chans[k]))["catch"](function () {}));
         })(nm);
       }
       for (pid in parsed.epg) {
         (function (id) {
-          jobs.push(Promise.resolve(_db.rewriteData('epg', id, parsed.epg[id]))["catch"](function () {}));
+          jobs.push(Promise.resolve(_lmxdb.rewriteData('epg', id, parsed.epg[id]))["catch"](function () {}));
         })(pid);
       }
       Promise.all(jobs).then(function () { resolve(true); }, function () { resolve(true); });
@@ -647,7 +621,7 @@ function LMGunzip(data){var pos=0;var parts=[];
         }
       }, function (e) {
         Guide.updating = false;
-        status('Телегид: ошибка сети' + (e && e.message ? ' (' + e.message + ')' : ''));
+        status('Телегид: ошибка сети (' + (e && e.message ? e.message : 'нет доступа') + ')');
         resolve(false);
       });
     });
@@ -3654,7 +3628,8 @@ function LMGunzip(data){var pos=0;var parts=[];
     };
   }
 
-  window._lmxIptvDB = DB; // доступ модуля телегида к ЭКЗЕМПЛЯРУ базы
+  try { window._lmxIptvDB = DB; } catch (e2) {}
+
   DB.openDatabase().then(function () {
     Favorites.load();
     Locked.load();

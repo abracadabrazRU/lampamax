@@ -3736,12 +3736,13 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               'week': 1000 * 60 * 60 * 24 * 7,
               'none': 0
             };
-            if (params.update_time + (time[params.update] || 0) > Date.now() || params.update == 'none') return resolve(playlist);
+            var cubAuto = data.custom && Compat.logged() && (!params._cub_try || Date.now() - params._cub_try > 60 * 60 * 1000);
+            if (!cubAuto && (params.update_time + (time[params.update] || 0) > Date.now() || params.update == 'none')) return resolve(playlist);
           }
           var secuses = function secuses(result) {
             Sync.savePlaylist(id, result);
             DB.rewriteData('playlist', id, result)["finally"](function () {
-              if (params) params.update_time = Date.now();
+              if (params) { params.update_time = Date.now(); params._cub_try = Date.now(); }
               Sync.saveParams(id, params);
               Params.set(id, params)["finally"](resolve.bind(resolve, result));
             });
@@ -3782,10 +3783,23 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
             if (data.alt_ids[i] && ids.indexOf(data.alt_ids[i]) < 0) ids.push(data.alt_ids[i]);
           }
         }
-        if (!ids.length) return reject();
+        // каналы без id — дальше сработает поиск программы по имени канала
 
         var tryLoad = function tryLoad(idx) {
-          if (idx >= ids.length) return resolve([]);
+          if (idx >= ids.length) {
+            var tvg_name = data.tvg && data.tvg.name ? data.tvg.name : (data.name || '');
+            if (!tvg_name) return resolve([]);
+            DB.getDataAnyCase('epg_channels', String(tvg_name).toLowerCase()).then(function (gu) {
+              if (gu && gu.id) {
+                DB.getDataAnyCase('epg', gu.id, 60 * 24 * 3).then(function (epg) {
+                  if (epg && Array.isArray(epg) && epg.length) {
+                    DB.rewriteData('epg', ids[0], epg)["finally"](resolve.bind(resolve, epg));
+                  } else resolve([]);
+                }, function () { resolve([]); });
+              } else resolve([]);
+            }, function () { resolve([]); });
+            return;
+          }
           var cid = ids[idx];
           var loadCUB = function loadCUB() {
             var req = new Lampa.Reguest();

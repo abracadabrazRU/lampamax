@@ -3780,16 +3780,40 @@
         var days = isCustom ? Compat.field('iptv_guide_save') : 3;
         var tvg_id = data.tvg && data.tvg.id ? data.tvg.id : data.channel_id;
         var loadCUB = function loadCUB() {
-          if (isCustom || !data.channel_id) return reject();
-          var id = data.channel_id;
-          _this6.network.timeout(5000);
-          _this6.network.silent(_this6.api_url + 'program/' + data.channel_id + '/' + data.time + '?full=true', function (result) {
-            var program = result && result.program ? result.program : [];
-            if (program.length) DB.rewriteData('epg', id, program)["finally"](resolve.bind(resolve, program));
-            else resolve([]);
-          }, function () {
-            reject();
-          });
+          if (isCustom) return reject();
+          var tryCubId = function (cid, onFail) {
+            if (!cid) return onFail();
+            _this6.network.timeout(5000);
+            _this6.network.silent(_this6.api_url + 'program/' + encodeURIComponent(cid) + '/' + data.time + '?full=true', function (result) {
+              var program = result && result.program ? result.program : [];
+              if (program.length) {
+                DB.rewriteData('epg', cid, program)["finally"](resolve.bind(resolve, program));
+              } else onFail();
+            }, onFail);
+          };
+          var searchCubByName = function () {
+            var q = Utils.clearChannelName(data.name || '').trim();
+            if (!q) return reject();
+            _this6.network.timeout(5000);
+            _this6.network.silent(_this6.api_url + 'search/' + encodeURIComponent(q), function (res) {
+              var arr = Array.isArray(res) ? res : (res && Array.isArray(res.channels) ? res.channels : []);
+              var hit = arr[0];
+              if (hit && hit.id) {
+                DB.addData('epg_channels', q.toLowerCase(), { id: hit.id, ic: hit.icon || '' })["catch"](function () {});
+                tryCubId(hit.id, reject);
+              } else reject();
+            }, reject);
+          };
+          if (data.channel_id) {
+            tryCubId(data.channel_id, function () {
+              if (data.tvg && data.tvg.id && data.tvg.id !== data.channel_id) tryCubId(data.tvg.id, searchCubByName);
+              else searchCubByName();
+            });
+          } else if (data.tvg && data.tvg.id) {
+            tryCubId(data.tvg.id, searchCubByName);
+          } else {
+            searchCubByName();
+          }
         };
         var loadEPG = function loadEPG(id, call) {
           DB.getDataAnyCase('epg', id, isCustom ? (60 * 24 * days) : 180).then(function (epg) {
@@ -6974,7 +6998,6 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
   }
 
   function unixtime() { return Math.floor(new Date().getTime() / 1000); }
-
   function str2ab(str) {
     var buf = new ArrayBuffer(str.length),
         bufView = new Uint8Array(buf),
@@ -7121,7 +7144,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
               }
             });
             Parser.listener.follow('channel', function (data) {
-              if (!Guide.matchChannel(data.channel.names.concat([data.channel.id]))) return;
+              
               accepted[data.channel.id] = true;
               var keys = [];
               var push = function push(n) {
@@ -7173,12 +7196,15 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
               });
             });
 
-            _epgMemCache = { data: {}, count: 0 }; if (DB.clearTable) {
-              DB.clearTable('epg')["finally"](function () {});
-              DB.clearTable('epg_channels')["finally"](function () {});
+            _epgMemCache = { data: {}, count: 0 };
+            if (DB.clearTable) {
+              Promise.all([
+                DB.clearTable('epg')["catch"](function () {}),
+                DB.clearTable('epg_channels')["catch"](function () {})
+              ])["finally"](function () { Parser.start(url); });
+            } else {
+              Parser.start(url);
             }
-
-            setTimeout(function () { Parser.start(url); }, 100);
           }
         } else if (status_elem) {
           Compat.noty(Lampa.Lang.translate('iptv_guide_error_link'));
@@ -8025,7 +8051,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     // Очистка кэша IndexedDB (плейлисты и EPG)
     window._lmxClearIndexedDB = function () {
       try {
-        localStorage.removeItem('tmdb_img_mirror'); localStorage.removeItem('lmx_desk_player'); window._epgChQueue = []; if (window._epgChFlushT) { clearTimeout(window._epgChFlushT); window._epgChFlushT = null; }
+        localStorage.removeItem('tmdb_img_mirror'); localStorage.removeItem('lmx_desk_player'); Object.keys(localStorage).forEach(function(k){ if(k.indexOf('iptv_sync_playlist_')===0 || k.indexOf('iptv_sync_params_')===0 || k.indexOf('iptv_playlist_params_')===0) localStorage.removeItem(k); }); window._epgChQueue = []; if (window._epgChFlushT) { clearTimeout(window._epgChFlushT); window._epgChFlushT = null; }
         if (window.indexedDB && window.indexedDB.open) {
           var q = window.indexedDB.open('cub_iptv');
           q.onsuccess = function (ev) {

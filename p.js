@@ -23,7 +23,7 @@
 
   if (window.plugin_lampamax_ready) return;
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.7.5';
+  var LAMPAMAX_VER = '1.7.6';
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
     if (/^(?:message:\s*)?script\s*error\.?(?:\s*(?:file|line|url|stack)\s*:[\s\S]*)?$/i.test(msg) && !(ev && ev.filename)) {
@@ -2921,11 +2921,7 @@
     }
 
     function searchTmdbAndPipedFallback() {
-      var proxies = [
-        'https://api.codetabs.' + 'com/v1/proxy?quest=' + encodeURIComponent(apiAlt),
-        'https://cors.' + 'lol/?url=' + encodeURIComponent(apiAlt),
-        'https://api.allorigins.' + 'win/raw?url=' + encodeURIComponent(apiAlt)
-      ];
+      var proxies = [];
       var idx = 0, ok = false;
       function tryNext() {
         if (ok || idx >= proxies.length) {
@@ -2976,12 +2972,7 @@
       }
       tryNext();
     }
-    var sources = [
-      apiSearch,
-      'https://' + 'corsproxy.' + 'io/?' + encodeURIComponent(apiAlt),
-      'https://' + 'api.allorigins.' + 'win/get?url=' + encodeURIComponent(apiAlt),
-      'https://' + 'api.codetabs.' + 'com/v1/proxy?quest=' + encodeURIComponent(apiAlt)
-    ];
+    var sources = [apiSearch];
     var done = false, left = sources.length, nets = []; function cleanNets(){ for(var ni=0;ni<nets.length;ni++){ try{ nets[ni].clear(); }catch(e){} } }
     sources.forEach(function (srcUrl, idx) {
       var net = new Lampa.Reguest(); nets.push(net);
@@ -6062,6 +6053,10 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           }
           var cid = ids[idx];
           var loadCUB = function loadCUB() {
+            window._lmxBadEpgIds = window._lmxBadEpgIds || {};
+            if (window._lmxBadEpgIds[cid] && Date.now() - window._lmxBadEpgIds[cid] < 600000) {
+              return tryLoad(idx + 1);
+            }
             var req = new Lampa.Reguest();
             req.timeout(7000);
             req.silent(_this6.api_url + 'program/' + encodeURIComponent(cid) + '/' + data.time + '?full=true', function (result) {
@@ -6071,7 +6066,9 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               } else {
                 tryLoad(idx + 1);
               }
-            }, function () {
+            }, function (err) {
+              window._lmxBadEpgIds[cid] = Date.now();
+              if (typeof window._lmxLog === 'function') window._lmxLog('EPG_ERR', 'CUB EPG HTTP ' + ((err && err.status) || 0) + ' for id=' + cid);
               tryLoad(idx + 1);
             });
           };
@@ -9776,7 +9773,9 @@ Lampa.Component.add('iptv', Component);
     if (Lampa.Player && Lampa.Player.listener) {
       Lampa.Player.listener.follow('start', function (d) {
         curPlayUrl = (d && d.url) ? String(d.url) : '';
-        curPlayTitle = (d && d.title) ? String(d.title) : 'Видео';
+        var _acObj = window._iptvActiveChannels;
+        var _realCh = (_acObj && _acObj._current_playing_orig && _acObj._current_playing_orig.name) ? window._lmxUtils.clearName(_acObj._current_playing_orig.name) : '';
+        curPlayTitle = (d && d.title && d.title !== 'Видео') ? String(d.title) : (_realCh || (d && d.title) || 'Видео');
         boundVid = null;
         if (blkTimer) clearInterval(blkTimer);
         var startTs = Date.now(), is4K = /(4k|uhd|hdr|2160|60fps|50fps|hevc|h265)/i.test(curPlayTitle);
@@ -9784,7 +9783,7 @@ Lampa.Component.add('iptv', Component);
           if (document.hidden || !document.querySelector('.player') || Lampa.Storage.get('suite_autopilot', true) === false) return;
           var elapsed = Date.now() - startTs;
           var isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
-          var stallLimit = is4K ? (isMob ? 4000 : 5500) : (isMob ? 6500 : (window._lmxUtils.isTV() ? 14000 : 9000));
+          var stallLimit = is4K ? (isMob ? 9000 : 8000) : (isMob ? 13000 : (window._lmxUtils.isTV() ? 15000 : 10000));
           var v = document.querySelector('.player video');
           if (!v) {
             if (elapsed > stallLimit) {
@@ -9811,7 +9810,8 @@ Lampa.Component.add('iptv', Component);
           }
           var isAudioCh = /radio|радио|fm|аудио|audio/i.test(curPlayTitle);
           var hasAudioOnly = (v.currentTime > 0.6 || (typeof v.webkitAudioDecodedByteCount === 'number' && v.webkitAudioDecodedByteCount > 4096)) && (v.videoWidth === 0 || v.videoHeight === 0);
-          var stalled4K = (elapsed > stallLimit) && v.currentTime < 0.1;
+          var isBufferingNet = (v.networkState === 2 && elapsed < stallLimit + 5000);
+          var stalled4K = !isBufferingNet && (elapsed > stallLimit) && v.currentTime < 0.1;
           var noAudioTracks = (v.audioTracks && v.audioTracks.length === 0);
           var noDecodedAudio = (typeof v.webkitAudioDecodedByteCount === 'number' && v.webkitAudioDecodedByteCount === 0) || (typeof v.mozHasAudio === 'boolean' && !v.mozHasAudio);
           var hasVideoNoAudio = !v.muted && v.volume > 0 && v.currentTime > 3.5 && v.videoWidth > 0 && (noAudioTracks || noDecodedAudio);
@@ -10029,8 +10029,8 @@ Lampa.Component.add('iptv', Component);
     setInterval(function () {
       if (document.hidden) return;
       var box = document.querySelector('.iptv-channels');
-      if (box && box.children.length > 1400) {
-        var rm = box.children.length - 500;
+      if (box && box.children.length > 450) {
+        var rm = box.children.length - 250;
         for (var i = 0; i < rm; i++) {
           var first = box.firstElementChild;
           if (!first) break;
@@ -10041,9 +10041,10 @@ Lampa.Component.add('iptv', Component);
       }
       var ac = window._iptvActiveChannels;
       if (ac && ac.icons) {
-        if (Array.isArray(ac.icons._imgs) && ac.icons._imgs.length > 550) ac.icons._imgs.splice(0, ac.icons._imgs.length - 500);
-        if (Array.isArray(ac.icons.icon_items) && ac.icons.icon_items.length > 550) ac.icons.icon_items.splice(0, ac.icons.icon_items.length - 500);
+        if (Array.isArray(ac.icons._imgs) && ac.icons._imgs.length > 300) ac.icons._imgs.splice(0, ac.icons._imgs.length - 250);
+        if (Array.isArray(ac.icons.icon_items) && ac.icons.icon_items.length > 300) ac.icons.icon_items.splice(0, ac.icons.icon_items.length - 250);
       }
+      if (window._lmxAssert) window._lmxAssert('DOM_LEAK', !box || box.children.length <= 500, 'IPTV DOM cleanup threshold exceeded: ' + (box ? box.children.length : 0));
     }, 5000);
 
     var css = document.createElement('style');

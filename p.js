@@ -27,11 +27,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.2.2';
+  var LAMPAMAX_VER = '3.2.3';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.2.2',
+    ver: '3.2.3',
     env: {
       isTV: function () {
         try {
@@ -1323,7 +1323,7 @@
         var rk = groupRank[cfg.group || "manage"] || 60;
         paramRanks[id] = rk;
         if (cfg.perf && typeof cfg.perf === "object") {
-          var pm = String(Lampa.Storage.get("suite_perf_mode", "lite"));
+          var pm = "lite"; try { pm = String(Lampa.Storage.get("suite_perf_mode", "lite")); } catch (e) {}
           if (cfg.perf[pm] !== undefined && localStorage.getItem(id) === null) {
             Lampa.Storage.set(id, cfg.perf[pm]);
           }

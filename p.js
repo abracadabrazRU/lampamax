@@ -27,15 +27,23 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.9.3';
+  var LAMPAMAX_VER = '2.9.4';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
-    if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
+    var _isNewer = function (a, b) {
+      var pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+      for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+        if ((pa[i] || 0) > (pb[i] || 0)) return true;
+        if ((pa[i] || 0) < (pb[i] || 0)) return false;
+      }
+      return false;
+    };
+    if (_hc && _hv && _isNewer(_hv, LAMPAMAX_VER) && !window._lmxHotExec) {
       window._lmxHotExec = true;
       (new Function(_hc))();
       return;
     }
-    if (_hv === LAMPAMAX_VER && !window._lmxHotExec) { localStorage.removeItem('lmx_hot_code'); localStorage.removeItem('lmx_hot_ver'); }
+    if (_hv && !_isNewer(_hv, LAMPAMAX_VER) && !window._lmxHotExec) { localStorage.removeItem('lmx_hot_code'); localStorage.removeItem('lmx_hot_ver'); }
   } catch (eHot) {}
   window.plugin_lampamax_ready = true;
   window.addEventListener('error', function (ev) {

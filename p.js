@@ -32,11 +32,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.3.5';
+  var LAMPAMAX_VER = '3.3.6';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.3.5',
+    ver: '3.3.6',
     env: {
       isTV: function () {
         try {
@@ -802,7 +802,7 @@
           if (!modsSt[mk]) addLog("MOD_FAIL", "Module failed to initialize: " + mk + " | " + hwSnap);
           else if (window.LMX && LMX.ok) LMX.ok(mk);
         });
-        if (window.LMX && LMX.status) addLog("INFO", "Modules status: " + JSON.stringify(LMX.status));
+        if (window.LMX && LMX.status) addLog("INFO", "Device=" + LMX.env.deviceTag() + " | Modules: " + JSON.stringify(LMX.status));
       } catch (e) {}
     }, 3500);
     var _imgErrCnt = 0, _imgErrLast = 0;
@@ -1905,6 +1905,7 @@
           },
           onChange: function () {
             backupUntil = 0;
+            slowApiHits = 0;
             var cur = IMG.resetAll();
             var dEl = document.querySelector('.settings__content .settings-param__descr');
             if (dEl) dEl.textContent = (isRu() ? 'Активное зеркало: ' : 'Active mirror: ') + cur;
@@ -9789,7 +9790,7 @@ Lampa.Component.add('iptv', Component);
               localStorage.setItem('lmx_hot_code', txt); localStorage.setItem('lmx_hot_ver', m[1]);
             } catch (eS) {
               try {
-                Object.keys(localStorage).forEach(function (k) { if (k.indexOf('iptv_sync_playlist_') === 0) localStorage.removeItem(k); });
+                Object.keys(localStorage).forEach(function (k) { if (k.indexOf('iptv_sync_playlist_') === 0 || k.indexOf('lampamax_last_cloud_backup_') === 0) localStorage.removeItem(k); });
                 localStorage.setItem('lmx_hot_code', txt); localStorage.setItem('lmx_hot_ver', m[1]);
               } catch (eS2) { if (window._lmxLog) window._lmxLog('STORAGE_FULL', 'Hot-cache save failed: ' + eS2); }
             }

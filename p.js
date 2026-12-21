@@ -21,7 +21,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.8.3';
+  var LAMPAMAX_VER = '2.8.4';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -1374,7 +1374,8 @@
     }
   })();
 
-  if (Lampa.SettingsApi && typeof Lampa.SettingsApi.addParam === 'function' && !Lampa.SettingsApi._lmxGuarded) { Lampa.SettingsApi._lmxGuarded = true; var _origAddP = Lampa.SettingsApi.addParam.bind(Lampa.SettingsApi); var _seenP = {}; Lampa.SettingsApi.addParam = function (cfg) {
+  if (Lampa.SettingsApi && typeof Lampa.SettingsApi.addParam === 'function' && !Lampa.SettingsApi._lmxGuarded) { Lampa.SettingsApi._lmxGuarded = true; var _origAddP = Lampa.SettingsApi.addParam.bind(Lampa.SettingsApi); var _seenP = {}; var _autoPSeq = 0; Lampa.SettingsApi.addParam = function (cfg) {
+    if (cfg) { cfg.param = cfg.param || {}; if (!cfg.param.name) cfg.param.name = 'lmx_p_' + (++_autoPSeq); }
     var pr = cfg && cfg.param;
     if (pr && pr.name && pr.type === 'select' && pr.values && typeof pr.values === 'object') {
       try {
@@ -6435,7 +6436,14 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           _this.scroll.reset(); var cw = document.querySelector('.iptv-content__channels'); if (cw) cw.scrollTop = 0;
           _this.position = 0;
           _this.last = false;
-          _this.next();
+          if (!_this.icons.length) {
+            var emptyMsg = document.createElement('div');
+            emptyMsg.style.cssText = 'padding:2.5em 1em;text-align:center;opacity:0.6;width:100%;font-size:1.1em';
+            emptyMsg.textContent = data.menu.favorites ? 'Список избранных каналов пуст' : 'Каналы не найдены';
+            _this.html.append(emptyMsg);
+          } else {
+            _this.next();
+          }
 
           if (_this._autoplayTimer) { clearTimeout(_this._autoplayTimer); _this._autoplayTimer = null; }
           var channel = Pilot.notebook('channel');
@@ -10080,8 +10088,8 @@ Lampa.Component.add('iptv', Component);
             Lampa.Settings.listener.follow('open', function (ev) { if (ev && ev.name === 'main' && window._lmxBackToIptvFromSt) { window._lmxBackToIptvFromSt = false; setTimeout(function () { if (window._lmxForceCloseOverlay) window._lmxForceCloseOverlay('gear_st_back'); }, 30); } });
           }
           if (Lampa.Settings && typeof Lampa.Settings.create === 'function') {
-            Lampa.Settings.create('main');
-            setTimeout(function () { Lampa.Settings.create('iptv'); }, 80);
+            document.body.classList.add('settings--open');
+            Lampa.Settings.create('iptv');
           }
         } else if (btn.classList.contains('favorites--menu-item')) {
           var mObjF = window._lmxActiveMenuObj || (window._iptvActiveChannels && window._iptvActiveChannels.menu);

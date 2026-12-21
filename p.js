@@ -32,11 +32,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.3.0';
+  var LAMPAMAX_VER = '3.3.1';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.3.0',
+    ver: '3.3.1',
     env: {
       isTV: function () {
         try {
@@ -1848,9 +1848,25 @@
         TMDB.broken = function (url) {
           IMG.broken(url);
           if (url && url.indexOf(tmdb_proxy.path_api) !== -1) {
-            backupUntil = Date.now() + 120000;
+            backupUntil = Date.now() + 180000;
+            if (typeof window._lmxLog === 'function') window._lmxLog('PROXY_FAIL', 'Switched TMDB API to backup: ' + tmdb_proxy.path_api_backup);
           }
         };
+        if (!window._tmdbXhrPilotInstalled && typeof XMLHttpRequest !== 'undefined') {
+          window._tmdbXhrPilotInstalled = true;
+          var _origOpenT = XMLHttpRequest.prototype.open;
+          var _origSendT = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.open = function (m, u) { this._tmdbUrl = String(u || ''); return _origOpenT.apply(this, arguments); };
+          XMLHttpRequest.prototype.send = function () {
+            var x = this;
+            x.addEventListener('loadend', function () {
+              if (!x._lmxAborted && x._tmdbUrl && x._tmdbUrl.indexOf(tmdb_proxy.path_api) !== -1 && (x.status === 0 || x.status >= 500)) {
+                backupUntil = Date.now() + 180000;
+              }
+            });
+            return _origSendT.apply(this, arguments);
+          };
+        }
         if (!window._tmdbImgAutoHeal) {
           window._tmdbImgAutoHeal = true;
           document.addEventListener('error', function (ev) {
@@ -3518,7 +3534,7 @@
                         if (res && res.total_pages) totalPages = res.total_pages;
                         resultsByPage[offset] = (res && Object.prototype.toString.call(res.results) === "[object Array]") ? res.results : [];
                         if (++completed === pageCount) onDone(resultsByPage, totalPages);
-                    }, function() { resultsByPage[offset] = []; if (++completed === pageCount) onDone(resultsByPage, totalPages); });
+                    }, function() { if (window.Lampa && Lampa.TMDB && typeof Lampa.TMDB.broken === 'function') Lampa.TMDB.broken(Lampa.TMDB.api(reqUrl)); resultsByPage[offset] = []; if (++completed === pageCount) onDone(resultsByPage, totalPages); });
                 })(i);
             }
         }

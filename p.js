@@ -32,11 +32,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.3.6';
+  var LAMPAMAX_VER = '3.3.7';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.3.6',
+    ver: '3.3.7',
     env: {
       isTV: function () {
         try {
@@ -2701,7 +2701,7 @@
       var bMode = getField('modern_ui_back_btn', 'auto');
       var navEl = document.querySelector('.navigation-bar'); var hasNavBar = !!(navEl && navEl.offsetHeight > 0 && getComputedStyle(navEl).display !== 'none');
       var inOverlay = document.body.classList.contains('settings--open') || document.body.classList.contains('selectbox--open') || document.body.classList.contains('modal--open'); var isTouchUi = document.body.classList.contains('mui-mobile') || document.body.classList.contains('mui-tablet');
-      var showBack = bMode === true || bMode === 'on' || (bMode === 'auto' && (!hasNavBar || inOverlay) && isTouchUi);
+      var inPlayer = !!document.querySelector('.player'); var showBack = !inPlayer && (bMode === true || bMode === 'on' || (bMode === 'auto' && (!hasNavBar || inOverlay) && isTouchUi));
       backBtn.style.display = showBack ? 'flex' : 'none';
     }
 
@@ -6497,7 +6497,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
       _classCallCheck(this, Icons);
       this.listener = listener;
       this.icon_items = [];
-      this._imgs = []; if (this.html) this.html.innerHTML = '';
+      if (this._bgLogoTimer) { clearTimeout(this._bgLogoTimer); this._bgLogoTimer = null; } this._imgs = []; if (this.html) this.html.innerHTML = '';
       this.listener.follow('update-channel-icon', function (channel) {
         if (channel && channel._itemEl) { _this.icon(channel._itemEl, channel); return; }
         for (var i = 0; i < _this.icon_items.length; i++) {
@@ -6825,7 +6825,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
                   items: qitems,
                   onSelect: function onSelect(sel) {
                     _this2.toggle();
-                    QualityPref.set(element._dedup_base, sel.url == element.url ? '' : sel.url);
+                    delete element._orig_stream_url; QualityPref.set(element._dedup_base, sel.url == element.url ? '' : sel.url);
                     Compat.noty(Lampa.Lang.translate('iptv_quality_changed'));
                     if (window.cub_iptv_rebuild) window.cub_iptv_rebuild();
                   },

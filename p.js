@@ -32,11 +32,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.2.7';
+  var LAMPAMAX_VER = '3.2.8';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.2.7',
+    ver: '3.2.8',
     env: {
       isTV: function () {
         try {
@@ -9362,7 +9362,7 @@ Lampa.Component.add('iptv', Component);
         })["catch"](function () { if (typeof onFinish === 'function') onFinish(); });
       })["catch"](function () {})["finally"](function () { window._iptvWarmPromise = null; });
     };
-    var _addRetries = 0;
+      var _addRetries = 0;
       function safeAddIptvMenu() {
         if (document.querySelector('.menu .menu__list')) {
           if (!document.querySelector('.menu .menu__item[data-lmx-iptv="1"]')) add();
@@ -9379,15 +9379,17 @@ Lampa.Component.add('iptv', Component);
 
     if (!window._lmxIptvStarted) {
       window._lmxIptvStarted = true;
-    try {
-      startPlugin();
-    } catch (e) {
-      console.error('IPTV: plugin init failed', e);
       try {
-        if (Lampa.Noty && typeof Lampa.Noty.show === 'function') Lampa.Noty.show('IPTV: ошибка запуска плагина');
-      } catch (e2) {}
+        startPlugin();
+        if (window.LampaMax && typeof LampaMax.register === 'function') LampaMax.register('iptv', { group: 'modules' });
+      } catch (e) {
+        if (typeof window._lmxLog === 'function') window._lmxLog('IPTV_ERR', 'startPlugin failed: ' + (e && e.message ? e.message : e));
+        console.error('IPTV: plugin init failed', e);
+        try {
+          if (Lampa.Noty && typeof Lampa.Noty.show === 'function') Lampa.Noty.show('IPTV: ошибка запуска плагина');
+        } catch (e2) {}
+      }
     }
-  }
 
 
   })();

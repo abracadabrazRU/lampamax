@@ -1,13 +1,23 @@
 /* ============================================================================
- * LAMPAMAX AI DEV-SPEC: https://abracadabrazru.github.io/lampamax/prompt.txt
- * (Обязательно прочитать перед работой; рентген-аудит запускать СТРОГО по «ххх»)
+ * LAMPAMAX AI DEV-SPEC (СТРОГО К ВЫПОЛНЕНИЮ):
+ * 1. СТАРТ АУДИТА: При получении файла НЕ запускать аудит! Только подтвердить
+ *    готовность. 17-уровневый рентген-аудит (4 платформы: ПК, iOS/Android,
+ *    Android TV, Tizen/webOS) запускается и переключается (х1->х2->х3->х4)
+ *    ИСКЛЮЧИТЕЛЬНО по команде «ххх» (или «х1»-«х4»; «х5» = ссылки GitHub/jsDelivr;
+ *    «аудит стоп» = стоп). Одиночная «х» аудит НЕ запускает.
+ * 2. СРЕДА (TERMUX/ANDROID): Файл /sdcard/LampaMax/LampaMax.js (бэкап .bak),
+ *    репо abracadabrazRU/lampamax (~/repo/p.js). Установлен ТОЛЬКО python3
+ *    (node и osascript НЕТ — никогда не вызывать!). Блоки до 45 строк.
+ * 3. КОД И ТЕЛЕМЕТРИЯ: Поднимать LAMPAMAX_VER; не трогать [FROZEN_GUIDE];
+ *    встраивать _lmxLog / _lmxAssert; удалять мёртвый код; в конце давать
+ *    команду: cp /sdcard/LampaMax/LampaMax.js ~/repo/p.js && cd ~/repo && git commit -am "update" && git push
  * ============================================================================ */
 (function () {
   'use strict';
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.5.3';
+  var LAMPAMAX_VER = '2.5.4';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {

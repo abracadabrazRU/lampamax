@@ -32,11 +32,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.3.1';
+  var LAMPAMAX_VER = '3.3.2';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.3.1',
+    ver: '3.3.2',
     env: {
       isTV: function () {
         try {
@@ -800,7 +800,9 @@
         };
         Object.keys(modsSt).forEach(function (mk) {
           if (!modsSt[mk]) addLog("MOD_FAIL", "Module failed to initialize: " + mk + " | " + hwSnap);
+          else if (window.LMX && LMX.ok) LMX.ok(mk);
         });
+        if (window.LMX && LMX.status) addLog("INFO", "Modules status: " + JSON.stringify(LMX.status));
       } catch (e) {}
     }, 3500);
     var _imgErrCnt = 0, _imgErrLast = 0;
@@ -9791,8 +9793,12 @@ Lampa.Component.add('iptv', Component);
               } catch (eS2) { if (window._lmxLog) window._lmxLog('STORAGE_FULL', 'Hot-cache save failed: ' + eS2); }
             }
             if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Hot-update cached from m' + idx + ': ' + LAMPAMAX_VER + ' -> ' + m[1]);
-            if (window.Lampa && Lampa.Noty) Lampa.Noty.show('🚀 Обновление LampaMax v' + m[1] + ' загружено — перезапуск...');
-            setTimeout(function () { location.reload(); }, 1000);
+            if (document.querySelector('.player') || document.body.classList.contains('keyboard--open')) {
+              if (window.Lampa && Lampa.Noty) Lampa.Noty.show('🚀 Обновление LampaMax v' + m[1] + ' готово (применится при перезапуске)');
+            } else {
+              if (window.Lampa && Lampa.Noty) Lampa.Noty.show('🚀 Обновление LampaMax v' + m[1] + ' загружено — перезапуск...');
+              setTimeout(function () { location.reload(); }, 1200);
+            }
           } else {
             settled = true;
             if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show('✅ Установлена актуальная версия v' + LAMPAMAX_VER);

@@ -17,7 +17,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.5.4';
+  var LAMPAMAX_VER = '2.5.5';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -7503,14 +7503,17 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               if (act && act.activity && act.activity.component && typeof act.activity.component.playlist === 'function') act.activity.component.playlist();
             } else if (it.act === 'settings') {
               window._lmxReturnToHub = false;
+              try {
+                document.body.classList.remove('selectbox--open');
+                var sb = document.querySelector('.selectbox');
+                if (sb && sb.parentNode) sb.parentNode.removeChild(sb);
+                if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('iptv');
+              } catch (e) {
+                if (typeof window._lmxLog === 'function') window._lmxLog('ERR', 'Gear settings open err: ' + e);
+              }
               setTimeout(function () {
-                try {
-                  if (Lampa.Settings && typeof Lampa.Settings.main === 'function') Lampa.Settings.main();
-                } catch (e) {}
-                setTimeout(function () {
-                  try { if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('iptv'); } catch (e2) {}
-                }, 80);
-              }, 360);
+                if (window._lmxAssert) window._lmxAssert('UI_FAIL', document.body.classList.contains('settings--open'), 'Settings overlay did not open from gear');
+              }, 250);
             } else if (it.act === 'bugreport') {
               var enC = Lampa.Controller && Lampa.Controller.enabled ? Lampa.Controller.enabled().name : '?';
               if (typeof window._lmxLog === 'function') window._lmxLog('UI_FAIL', 'Manual bugreport | body=' + document.body.className + ' | ctrl=' + enC + ' | trail=' + (window._lmxGetTrail ? window._lmxGetTrail().join(' -> ') : ''));
@@ -10142,10 +10145,16 @@ Lampa.Component.add('iptv', Component);
           if (typeof window._lmxOpenGearLive === 'function') window._lmxOpenGearLive(window.cub_iptv_raw_channels || []);
         } else if (btn.classList.contains('iptv-menu__search-mobile')) {
           var mObj = window._lmxActiveMenuObj || (window._iptvActiveChannels && window._iptvActiveChannels.menu);
-          if (mObj && mObj._search_item) {
-            mObj.subView = ''; mObj.retroView = false; mObj.adultView = false;
-            Search.find(mObj._current_channels || window.cub_iptv_raw_channels || [], mObj._search_item.update);
-          }
+          var chPool = (mObj && mObj._current_channels && mObj._current_channels.length) ? mObj._current_channels : (window.cub_iptv_raw_channels || []);
+          if (!chPool.length) { Compat.noty('Список каналов ещё загружается'); return; }
+          if (mObj) { mObj.subView = ''; mObj.retroView = false; mObj.adultView = false; }
+          Search.find(chPool, function (res) {
+            if (mObj && mObj._search_item && typeof mObj._search_item.update === 'function') {
+              mObj._search_item.update(res);
+            } else if (window._iptvActiveChannels && window._iptvActiveChannels.inner_listener) {
+              window._iptvActiveChannels.inner_listener.send('icons-load', { menu: { name: res.query, search: true }, icons: res.channels });
+            }
+          });
         }
       }, true);
     }

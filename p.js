@@ -33,11 +33,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.4.4';
+  var LAMPAMAX_VER = '3.4.5';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.4.4',
+    ver: '3.4.5',
     env: {
       isTV: function () {
         try {
@@ -96,7 +96,7 @@
       }
       if (!document.getElementById('modern-ui-styles')) miss.push('css:modern-ui');
       if (miss.length && typeof window._lmxLog === 'function') window._lmxLog('MOD_FAIL', 'Integrity check missing: ' + miss.join(', '));
-      else if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Integrity check OK: all 9 modules, templates & settings verified');
+      else if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Integrity check OK [' + LMX.env.deviceTag() + '|' + (window.innerWidth > window.innerHeight ? 'LAND' : 'PORT') + ']: all 9 modules, templates & settings verified');
       return miss;
     },
     deadHosts: {},
@@ -132,7 +132,7 @@
     }
   };
 
-  LMX.syncAttrs(); window.addEventListener('resize', LMX.syncAttrs);
+  LMX.syncAttrs(); window.addEventListener('resize', LMX.syncAttrs); window.addEventListener('online', function () { LMX.deadHosts = {}; });
   if (window._lmxBootDone) return;
   window._lmxBootDone = true;
   try {

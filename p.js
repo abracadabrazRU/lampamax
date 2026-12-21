@@ -33,11 +33,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.4.3';
+  var LAMPAMAX_VER = '3.4.4';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.4.3',
+    ver: '3.4.4',
     env: {
       isTV: function () {
         try {
@@ -106,22 +106,33 @@
     isDead: function (u) {
       try { var h = (String(u || '').match(/^https?:\/\/([^\/:?#]+)/i) || [])[1]; return !!(h && LMX.deadHosts[h] && Date.now() - LMX.deadHosts[h] < 600000); } catch (e) { return false; }
     },
+    syncAttrs: function () {
+      try {
+        var r = document.documentElement;
+        if (!r) return;
+        r.setAttribute('data-lmx-device', LMX.env.deviceTag());
+        r.setAttribute('data-lmx-ori', (window.innerWidth > window.innerHeight) ? 'LAND' : 'PORT');
+      } catch (e) {}
+    },
     input: {
       bindTap: function (el, fn) {
         if (!el || !fn) return;
-        var lastT = 0;
-        var fire = function (ev) {
-          var now = Date.now();
-          if (now - lastT < 320) return;
-          lastT = now;
-          fn(ev);
-        };
-        if (LMX.env.isTouchDevice()) el.addEventListener('touchend', fire, { passive: true });
+        var lastT = 0, sx = 0, sy = 0, moved = false;
+        var fire = function (ev) { var now = Date.now(); if (now - lastT < 320) return; lastT = now; fn(ev); };
+        if (LMX.env.isTouchDevice()) {
+          el.addEventListener('touchstart', function (e) { var t = e.touches && e.touches[0]; moved = false; if (t) { sx = t.clientX; sy = t.clientY; } }, { passive: true });
+          el.addEventListener('touchmove', function (e) { var t = e.touches && e.touches[0]; if (t && (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10)) moved = true; }, { passive: true });
+          el.addEventListener('touchend', function (e) { if (!moved) fire(e); }, { passive: true });
+        }
         el.addEventListener('click', fire);
-      }
+      },
+      bindTV: function (el, fn) { if (el && fn && LMX.env.isTV()) $(el).on('hover:enter', fn); },
+      bindTouch: function (el, fn) { if (el && fn && LMX.env.isTouchDevice()) LMX.input.bindTap(el, fn); },
+      bindPC: function (el, fn) { if (el && fn && LMX.env.isPC()) el.addEventListener('click', fn); }
     }
   };
 
+  LMX.syncAttrs(); window.addEventListener('resize', LMX.syncAttrs);
   if (window._lmxBootDone) return;
   window._lmxBootDone = true;
   try {

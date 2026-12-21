@@ -27,7 +27,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.1.4';
+  var LAMPAMAX_VER = '3.1.6';
   function _lmxBoot() {
   if (window._lmxBootDone) return;
   window._lmxBootDone = true;
@@ -8855,7 +8855,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
   function init$2() {
     Lampa.Template.add('cub_iptv_content', "\n        <div class=\"iptv-content\">\n            <div class=\"iptv-content__menu\"></div>\n            <div class=\"iptv-content__channels\"></div>\n            <div class=\"iptv-content__details\"></div>\n        </div>\n    ");
     Lampa.Template.add('cub_iptv_menu', "\n        <div class=\"iptv-menu\">\n            <div class=\"iptv-menu__body\">\n                <div class=\"iptv-menu__head\">\n                    <div class=\"iptv-menu__title\"></div>\n                    <div class=\"iptv-menu__search selector\">\n                        <svg width=\"23\" height=\"22\" viewBox=\"0 0 23 22\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n                            <circle cx=\"9.9964\" cy=\"9.63489\" r=\"8.43556\" stroke=\"currentColor\" stroke-width=\"2.4\"></circle>\n                            <path d=\"M20.7768 20.4334L18.2135 17.8701\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\"></path>\n                        </svg>\n                    </div>\n                </div>\n                <div class=\"iptv-menu__list\"></div>\n            </div>\n        </div>\n    ");
-    }
+
     var css = [
       '.iptv-list{padding:1.5em;display:flex;align-items:center;justify-content:center;flex-direction:column;padding-bottom:1em}',
       '.iptv-list__ico{width:4.5em;margin-bottom:2em;height:4.5em}.iptv-list__ico>svg{width:4.5em;height:4.5em}',
@@ -9321,7 +9321,9 @@ Lampa.Component.add('iptv', Component);
   }
 
 
+  })();
   } catch (modErr) { var _em = (modErr && (modErr.message || modErr.name)) || 'EmptyError'; var _es = (modErr && modErr.stack) || ''; if (typeof window._lmxLog === 'function') window._lmxLog('MOD_FAIL', 'LampaMax IPTV: ' + _em + (_es ? '\n' + _es : '')); }
+  }
 
   function trackVisit(comp, url, title) {
     if (!comp || comp === 'main') return;
@@ -9759,7 +9761,25 @@ Lampa.Component.add('iptv', Component);
     }
 
     // Очистка кэша IndexedDB (плейлисты и EPG)
-    window._lmxClearIndexedDB = function (onDone) { var finished = false, done = function () { if (finished) return; finished = true; if (typeof onDone === 'function') onDone(); }; setTimeout(done, 1500); try { localStorage.removeItem('tmdb_img_mirror'); localStorage.removeItem('lmx_desk_player'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('iptv_sync_playlist_') === 0 || k.indexOf('iptv_sync_params_') === 0) localStorage.removeItem(k); }); if (window.indexedDB && window.indexedDB.open) { var q = window.indexedDB.open('cub_iptv'); q.onerror = done; q.onblocked = done; q.onsuccess = function (ev) { try { var db = ev.target.result, stores = ['playlist', 'params', 'epg', 'epg_channels'].filter(function (tb) { return db.objectStoreNames.contains(tb); }); if (!stores.length) { db.close(); return done(); } var tx = db.transaction(stores, 'readwrite'); stores.forEach(function (tb) { tx.objectStore(tb).clear(); }); tx.oncomplete = function () { try { db.close(); } catch (e3) {} done(); }; tx.onerror = function () { try { db.close(); } catch (e3) {} done(); }; } catch (e2) { done(); } }; } else done(); } catch (e) { done(); } };
+    window._lmxClearIndexedDB = function (onDone) {
+      var finished = false;
+      function done() { if (!finished) { finished = true; if (typeof onDone === "function") onDone(); } }
+      try {
+        if (window.indexedDB && typeof window.indexedDB.databases === "function") {
+          window.indexedDB.databases().then(function (dbs) {
+            if (!dbs || !dbs.length) return done();
+            var left = dbs.length;
+            dbs.forEach(function (db) {
+              try {
+                var req = window.indexedDB.deleteDatabase(db.name);
+                req.onsuccess = req.onerror = req.onblocked = function () { if (--left <= 0) done(); };
+              } catch (e) { if (--left <= 0) done(); }
+            });
+          })["catch"](done);
+          setTimeout(done, 1500);
+        } else { done(); }
+      } catch (e) { done(); }
+    };
     })();
 
   /* === LAMPA-MAX UNIFIED CLEAN CORE === */
@@ -10065,7 +10085,7 @@ Lampa.Component.add('iptv', Component);
         }, 350);
       };
       document.addEventListener('click', runUiProbe, true);
-  })();
+
   }
   if (window.Lampa && window.Lampa.Storage && window.Lampa.Listener) {
     _lmxBoot();

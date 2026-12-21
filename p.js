@@ -21,17 +21,20 @@
  *    репо abracadabrazRU/lampamax (~/repo/p.js). ТОЛЬКО python3 (node/osascript НЕТ).
  *    Патчи до 45 строк; поднимать LAMPAMAX_VER; встраивать _lmxLog/_lmxAssert;
  *    удалять мёртвый код; в конце: cp /sdcard/Download/ULampaMax/LampaMax.js ~/repo/p.js && cd ~/repo && git commit -am "update" && git push
+ * 6. ЗАЩИТА МОДУЛЬНОЙ РАЗМЕТКИ (НЕ ТРОГАТЬ): Запрещено удалять, переименовывать
+ *    или смешивать маркеры [MOD:01_CORE_ENV] .. [MOD:09_IPTV_UI_AND_PLAYER],
+ *    диспетчер LMX (LMX.env / LMX.run) и разделение веток по устройствам.
  * ============================================================================ */
 (function () {
   'use strict';
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.2.3';
+  var LAMPAMAX_VER = '3.2.4';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.2.3',
+    ver: '3.2.4',
     env: {
       isTV: function () {
         try {

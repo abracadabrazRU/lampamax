@@ -32,11 +32,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.3.8';
+  var LAMPAMAX_VER = '3.3.9';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.3.8',
+    ver: '3.3.9',
     env: {
       isTV: function () {
         try {
@@ -6454,6 +6454,13 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         empty.find('.iptv-list-empty__text').html(Lampa.Lang.translate('empty_title'));
         this.scroll.append(empty);
         if (window._lmxAssert) window._lmxAssert('IPTV_ERR', false, 'Playlist list empty');
+        var retryBtn = $('<div class="selector" style="margin-top:1.2em;padding:0.8em 1.4em;background:rgba(255,255,255,0.12);border-radius:0.6em;display:inline-block;font-weight:600;">↻ Обновить / Добавить плейлист</div>');
+        var selfList = this;
+        retryBtn.on('hover:enter click', function () {
+          if (typeof selfList.create === 'function') selfList.create();
+          else selfList.load();
+        });
+        empty.append(retryBtn);
         this.listener.send('display', this);
       }
     }, {

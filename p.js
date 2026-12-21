@@ -21,7 +21,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.8.8';
+  var LAMPAMAX_VER = '2.8.9';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -2625,8 +2625,9 @@
     document.body.classList.add('mui-accent-' + accent);
     var tv = isTV();
     var hasTouch = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-    var mob = !tv && hasTouch && (window.innerWidth < 768 || window.innerWidth <= 960);
-    var tab = !tv && !mob && hasTouch && window.innerWidth <= 1180;
+    var minSide = Math.min(window.innerWidth, window.innerHeight);
+    var mob = !tv && hasTouch && minSide <= 600;
+    var tab = !tv && !mob && hasTouch && minSide <= 1024;
     document.body.classList.toggle('mui-tv', tv);
     document.body.classList.toggle('mui-mobile', mob);
     document.body.classList.toggle('mui-tablet', tab);

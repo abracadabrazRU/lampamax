@@ -33,11 +33,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.4.1';
+  var LAMPAMAX_VER = '3.4.2';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.4.1',
+    ver: '3.4.2',
     env: {
       isTV: function () {
         try {
@@ -98,6 +98,13 @@
       if (miss.length && typeof window._lmxLog === 'function') window._lmxLog('MOD_FAIL', 'Integrity check missing: ' + miss.join(', '));
       else if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Integrity check OK: all 9 modules, templates & settings verified');
       return miss;
+    },
+    deadHosts: {},
+    markDead: function (u) {
+      try { var h = (String(u || '').match(/^https?:\/\/([^\/:?#]+)/i) || [])[1]; if (h) LMX.deadHosts[h] = Date.now(); } catch (e) {}
+    },
+    isDead: function (u) {
+      try { var h = (String(u || '').match(/^https?:\/\/([^\/:?#]+)/i) || [])[1]; return !!(h && LMX.deadHosts[h] && Date.now() - LMX.deadHosts[h] < 600000); } catch (e) { return false; }
     }
   };
 
@@ -372,7 +379,7 @@
             var dt = Date.now() - (xhr._lmxT0 || Date.now());
             var isNoiseUrl = /(\/gst\/echo|personal\.lampa|\/(?:api\/storage\/data|api\/ad|timeline|ad|metric|stat|health)\/|cors\/check|z01\.online|bwa\.ad|skaz\.tv|api\.themoviedb\.org|(?:raw\.githubusercontent\.com|abracadabrazru\.github\.io|(?:cdn|fastly|gcore)\.jsdelivr\.net\/gh|ghfast\.top|ghproxy\.net).*abracadabrazRU)/i.test(xhr._lmxUrl || "") || (xhr.status === 404 && /\/api\/backup\/export/i.test(xhr._lmxUrl || ""));
             if (!isNoiseUrl && (xhr.status >= 400 || (xhr.status === 0 && xhr._lmxUrl && xhr._lmxUrl.indexOf("http") === 0))) {
-              addLog("NET_FAIL", "XHR HTTP " + xhr.status + " (" + dt + "ms) -> " + xhr._lmxUrl);
+              if (xhr.status === 0 && window.LMX && LMX.markDead) LMX.markDead(xhr._lmxUrl); addLog("NET_FAIL", "XHR HTTP " + xhr.status + " (" + dt + "ms) -> " + xhr._lmxUrl);
             } else if (!isNoiseUrl && dt > 8000 && xhr._lmxUrl) {
               addLog("NET_SLOW", "XHR slow " + dt + "ms -> " + xhr._lmxUrl);
             }
@@ -2689,7 +2696,7 @@
 
   function colorizeVotes(root) {
     
-    var scope = (root && root !== document) ? root : (document.querySelector('.activity--active') || document);
+    var scope = (root && root !== document) ? root : document.querySelector('.activity--active'); if (!scope) return;
     var nodes = scope.querySelectorAll('.card__vote:not(.mui-vdone)');
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];

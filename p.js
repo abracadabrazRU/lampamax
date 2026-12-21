@@ -17,7 +17,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.5.8';
+  var LAMPAMAX_VER = '2.6.1';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -7503,24 +7503,20 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               if (act && act.activity && act.activity.component && typeof act.activity.component.playlist === 'function') act.activity.component.playlist();
             } else if (it.act === 'settings') {
               window._lmxReturnToHub = false;
-              try { if (Lampa.Select && typeof Lampa.Select.close === 'function') Lampa.Select.close(); } catch (e0) {}
-              setTimeout(function () {
-                document.body.classList.remove('selectbox--open');
-                var sb = document.querySelector('.selectbox');
-                if (sb && sb.parentNode) sb.parentNode.removeChild(sb);
-                if (Lampa.Controller) Lampa.Controller.toggle('content');
+              document.body.classList.remove('selectbox--open');
+              var sb = document.querySelector('.selectbox');
+              if (sb && sb.parentNode) sb.parentNode.removeChild(sb);
+              document.body.classList.add('settings--open');
+              var stEl = document.querySelector('.settings');
+              if (stEl) { stEl.style.display = ''; stEl.style.pointerEvents = ''; }
+              try {
                 if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('iptv');
-                setTimeout(function () {
-                  var opened = document.body.classList.contains('settings--open');
-                  if (!opened && Lampa.Settings && typeof Lampa.Settings.main === 'function') {
-                    Lampa.Settings.main();
-                    setTimeout(function () { Lampa.Settings.create('iptv'); }, 60);
-                  }
-                  setTimeout(function () {
-                    if (window._lmxAssert) window._lmxAssert('UI_FAIL', document.body.classList.contains('settings--open'), 'Settings overlay did not open from gear');
-                  }, 200);
-                }, 120);
-              }, 220);
+              } catch (e) {
+                if (typeof window._lmxLog === 'function') window._lmxLog('ERR', 'Gear settings err: ' + e);
+              }
+              setTimeout(function () {
+                if (window._lmxAssert) window._lmxAssert('UI_FAIL', document.body.classList.contains('settings--open'), 'Settings overlay did not open from gear');
+              }, 250);
             } else if (it.act === 'bugreport') {
               var enC = Lampa.Controller && Lampa.Controller.enabled ? Lampa.Controller.enabled().name : '?';
               if (typeof window._lmxLog === 'function') window._lmxLog('UI_FAIL', 'Manual bugreport | body=' + document.body.className + ' | ctrl=' + enC + ' | trail=' + (window._lmxGetTrail ? window._lmxGetTrail().join(' -> ') : ''));
@@ -8933,7 +8929,10 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
 
     this.display = function (render) {
       if (_loadGuard) { clearTimeout(_loadGuard); _loadGuard = null; }
-      html.empty().append(render);
+      if (render && render.parentNode !== html) {
+        html.empty().append(render);
+      }
+      onResize();
       Compat.layerUpdate(html);
       Compat.layerVisible(html);
       this.activity.loader(false);
@@ -10137,7 +10136,7 @@ Lampa.Component.add('iptv', Component);
       window._lmxGlobalIptvToolsDelegated = true;
       var _gToolLock = 0;
       document.addEventListener('click', function (e) {
-        var btn = e && e.target && e.target.closest ? e.target.closest('.iptv-mobile-tools .iptv-menu__hd-toggle, .iptv-mobile-tools .iptv-menu__gear-toggle, .iptv-mobile-tools .iptv-menu__search-mobile') : null;
+        var btn = e && e.target && e.target.closest ? e.target.closest('.iptv-mobile-tools .iptv-menu__hd-toggle, .iptv-mobile-tools .iptv-menu__gear-toggle, .iptv-mobile-tools .iptv-menu__search-mobile, .iptv-mobile .search--menu-item, .iptv-mobile .favorites--menu-item') : null;
         if (!btn) return;
         e.stopPropagation();
         var now = Date.now();
@@ -10150,15 +10149,31 @@ Lampa.Component.add('iptv', Component);
           if (typeof window._lmxApplyHdLive === 'function') window._lmxApplyHdLive(btn, false);
         } else if (txt.indexOf('⚙') >= 0) {
           if (typeof window._lmxOpenGearLive === 'function') window._lmxOpenGearLive(window.cub_iptv_raw_channels || []);
-        } else if (btn.classList.contains('iptv-menu__search-mobile')) {
+        } else if (btn.classList.contains('favorites--menu-item')) {
+          var mObjF = window._lmxActiveMenuObj || (window._iptvActiveChannels && window._iptvActiveChannels.menu);
+          if (mObjF && mObjF.menu) {
+            var oldAct = mObjF.menu.querySelector('.active');
+            if (oldAct) oldAct.classList.remove('active');
+            btn.classList.add('active');
+            mObjF.last = btn;
+            Pilot.notebook('category', '');
+            var fAll = Favorites.list();
+            var fShow = window._iptvOnlyHdState ? fAll.filter(function (c) { return Filters.isHD(c); }) : fAll;
+            mObjF.listener.send('icons-load', { menu: { name: Lampa.Lang.translate('settings_input_links'), favorites: true }, icons: fShow });
+            if (!fShow.length) Compat.noty('Список избранных каналов пуст');
+          }
+        } else if (btn.classList.contains('iptv-menu__search-mobile') || btn.classList.contains('search--menu-item')) {
           var mObj = window._lmxActiveMenuObj || (window._iptvActiveChannels && window._iptvActiveChannels.menu);
           var chPool = (mObj && mObj._current_channels && mObj._current_channels.length) ? mObj._current_channels : (window.cub_iptv_raw_channels || []);
           if (!chPool.length) { Compat.noty('Список каналов ещё загружается'); return; }
           if (mObj) { mObj.subView = ''; mObj.retroView = false; mObj.adultView = false; }
-          if (Lampa.Controller) Lampa.Controller.toggle('iptv_menu');
-          setTimeout(function () {
-            Lampa.Input.edit({ title: Lampa.Lang.translate('search'), value: last_query, free: true, nosave: true }, function (val) {
-              last_query = val || '';
+          try {
+            Lampa.Input.edit({ title: 'Поиск канала', value: last_query || '', free: true, nosave: true }, function (val) {
+              last_query = (val || '').trim();
+              if (!last_query) {
+                if (window._iptvActiveChannels && window._iptvActiveChannels.active) window._iptvActiveChannels.active.toggle();
+                return;
+              }
               var found = chPool.filter(function (c) { return c.name.toLowerCase().indexOf(last_query.toLowerCase()) >= 0; });
               if (mObj && mObj._search_item && typeof mObj._search_item.update === 'function') {
                 mObj._search_item.update({ channels: found, query: last_query });
@@ -10166,7 +10181,9 @@ Lampa.Component.add('iptv', Component);
                 window._iptvActiveChannels.inner_listener.send('icons-load', { menu: { name: last_query, search: true }, icons: found });
               }
             });
-          }, 40);
+          } catch (eIn) {
+            if (typeof window._lmxLog === 'function') window._lmxLog('ERR', 'Mobile search input err: ' + eIn);
+          }
         }
       }, true);
     }

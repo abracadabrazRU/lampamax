@@ -27,7 +27,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.9.7';
+  var LAMPAMAX_VER = '2.9.8';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     var _isNewer = function (a, b) {
@@ -10125,23 +10125,28 @@ Lampa.Component.add('iptv', Component);
         if (txt === 'HD') {
           if (typeof window._lmxApplyHdLive === 'function') window._lmxApplyHdLive(btn, false);
         } else if (txt.indexOf('⚙') >= 0) {
-          var stElG = document.querySelector('.settings');
-          var stVisG = document.body.classList.contains('settings--open') || !!(stElG && getComputedStyle(stElG).display !== 'none' && stElG.getBoundingClientRect().width > 0);
-          if (stVisG) { window._lmxForceCloseOverlay('gear_toggle_close'); return; }
-          if (window._lmxGearOpening && Date.now() - window._lmxGearOpening < 1200) return;
+          if (document.body.classList.contains('settings--open')) { window._lmxForceCloseOverlay('gear_toggle_close'); return; }
+          if (window._lmxGearOpening && Date.now() - window._lmxGearOpening < 900) return;
           window._lmxGearOpening = Date.now();
           window._lmxBackToIptvFromSt = true;
           if (!window._lmxGearStBackHooked && Lampa.Settings && Lampa.Settings.listener) {
             window._lmxGearStBackHooked = true;
-            Lampa.Settings.listener.follow('open', function (ev) { if (ev && ev.name === 'main' && window._lmxBackToIptvFromSt) { window._lmxBackToIptvFromSt = false; setTimeout(function () { if (window._lmxForceCloseOverlay) window._lmxForceCloseOverlay('gear_st_back'); }, 30); } });
+            Lampa.Settings.listener.follow('open', function (ev) {
+              if (ev && ev.name === 'main' && window._lmxBackToIptvFromSt) {
+                window._lmxBackToIptvFromSt = false;
+                setTimeout(function () { if (window._lmxForceCloseOverlay) window._lmxForceCloseOverlay('gear_st_back'); }, 30);
+              }
+            });
           }
-          if (Lampa.Settings) {
-            if (typeof Lampa.Settings.main === 'function') Lampa.Settings.main();
-            setTimeout(function () {
-              if (typeof Lampa.Settings.create === 'function') Lampa.Settings.create('iptv');
-              if (window._lmxAssert) window._lmxAssert('UI_FAIL', !!document.querySelector('.settings'), 'IPTV settings failed to open via gear');
-            }, 110);
-          }
+          var stBtn = document.querySelector('.head__action.open--settings');
+          if (stBtn && Lampa.Utils && typeof Lampa.Utils.trigger === 'function') Lampa.Utils.trigger(stBtn, 'hover:enter');
+          else if (Lampa.Settings && typeof Lampa.Settings.main === 'function') Lampa.Settings.main();
+          setTimeout(function () {
+            var f = document.querySelector('.settings-folder[data-component="iptv"], .settings-param[data-component="iptv"]');
+            if (f && Lampa.Utils && typeof Lampa.Utils.trigger === 'function') Lampa.Utils.trigger(f, 'hover:enter');
+            else if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('iptv');
+            if (window._lmxAssert) window._lmxAssert('UI_FAIL', document.body.classList.contains('settings--open'), 'IPTV settings did not open');
+          }, 120);
         } else if (btn.classList.contains('favorites--menu-item')) {
           var mObjF = window._lmxActiveMenuObj || (window._iptvActiveChannels && window._iptvActiveChannels.menu);
           if (mObjF && mObjF.menu) {

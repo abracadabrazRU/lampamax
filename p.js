@@ -21,7 +21,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.8.7';
+  var LAMPAMAX_VER = '2.8.8';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -2625,8 +2625,8 @@
     document.body.classList.add('mui-accent-' + accent);
     var tv = isTV();
     var hasTouch = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-    var mob = !tv && (window.innerWidth < 768 || (hasTouch && window.innerWidth <= 960));
-    var tab = !tv && !mob && window.innerWidth <= 1180 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    var mob = !tv && hasTouch && (window.innerWidth < 768 || window.innerWidth <= 960);
+    var tab = !tv && !mob && hasTouch && window.innerWidth <= 1180;
     document.body.classList.toggle('mui-tv', tv);
     document.body.classList.toggle('mui-mobile', mob);
     document.body.classList.toggle('mui-tablet', tab);
@@ -9924,7 +9924,15 @@ Lampa.Component.add('iptv', Component);
       var _hasStVis = document.body.classList.contains('settings--open') || !!(_stEl && getComputedStyle(_stEl).display !== 'none' && _stEl.getBoundingClientRect().width > 0);
       if (!document.body.classList.contains('selectbox--open') && !_hasStVis) return;
       var ct = e.changedTouches && e.changedTouches[0];
-      if (ct && (Math.abs(ct.clientX - _bgTouchX) > 12 || Math.abs(ct.clientY - _bgTouchY) > 12)) return;
+      if (ct) {
+        var dx = ct.clientX - _bgTouchX, dy = ct.clientY - _bgTouchY;
+        if (_hasStVis && dx > 75 && Math.abs(dy) < 35 && Date.now() - lastBackdropCloseTs > 450) {
+          lastBackdropCloseTs = Date.now();
+          window._lmxForceCloseOverlay('swipe_right_settings');
+          return;
+        }
+        if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
+      }
       var t = e.target;
       if (!t || !t.closest || Date.now() - lastBackdropCloseTs <= 450) return;
       if (document.body.classList.contains('selectbox--open') && !t.closest('.selectbox__content, .selectbox__head, .selectbox__title') && !t.closest('.keyboard') && !t.closest('.simple-keyboard')) {

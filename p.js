@@ -27,7 +27,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.9.12';
+  var LAMPAMAX_VER = '2.9.13';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     var _isNewer = function (a, b) {
@@ -10146,27 +10146,18 @@ Lampa.Component.add('iptv', Component);
           if (document.body.classList.contains('settings--open')) { window._lmxForceCloseOverlay('gear_toggle_close'); return; }
           if (window._lmxGearOpening && Date.now() - window._lmxGearOpening < 900) return;
           window._lmxGearOpening = Date.now();
-          window._lmxBackToIptvFromSt = true;
-          if (!window._lmxGearStBackHooked && Lampa.Settings && Lampa.Settings.listener) {
-            window._lmxGearStBackHooked = true;
-            Lampa.Settings.listener.follow('open', function (ev) {
-              if (ev && ev.name === 'main' && window._lmxBackToIptvFromSt) {
-                window._lmxBackToIptvFromSt = false;
-                setTimeout(function () { if (window._lmxForceCloseOverlay) window._lmxForceCloseOverlay('gear_st_back'); }, 30);
-              }
-            });
-          }
-          if (Lampa.Settings && typeof Lampa.Settings.create === 'function') {
-            Lampa.Settings.create('iptv');
-          }
+          var stBtn = document.querySelector('.head__action.open--settings');
+          if (stBtn && Lampa.Utils && Lampa.Utils.trigger) Lampa.Utils.trigger(stBtn, 'hover:enter');
+          else if (Lampa.Settings && typeof Lampa.Settings.main === 'function') Lampa.Settings.main();
           setTimeout(function () {
-            if (!document.body.classList.contains('settings--open')) {
-              document.body.classList.add('settings--open');
-              if (Lampa.Controller && typeof Lampa.Controller.toggle === 'function') Lampa.Controller.toggle('settings');
-            }
-            var stVis = document.body.classList.contains('settings--open') && !!document.querySelector('.settings__content');
-            if (window._lmxAssert) window._lmxAssert('UI_FAIL', stVis, 'IPTV settings did not open');
-          }, 80);
+            var fld = document.querySelector('.settings-folder[data-component="iptv"], .settings-param[data-component="iptv"]');
+            if (fld && Lampa.Utils && Lampa.Utils.trigger) Lampa.Utils.trigger(fld, 'hover:enter');
+            else if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('iptv');
+            setTimeout(function () {
+              var stVis = document.body.classList.contains('settings--open') && !!document.querySelector('.settings__content');
+              if (window._lmxAssert) window._lmxAssert('UI_FAIL', stVis, 'IPTV settings did not open');
+            }, 150);
+          }, 90);
         } else if (btn.classList.contains('favorites--menu-item')) {
           var mObjF = window._lmxActiveMenuObj || (window._iptvActiveChannels && window._iptvActiveChannels.menu);
           if (mObjF && mObjF.menu) {

@@ -11,7 +11,13 @@
  *    локальные кэши настроек! Все настройки обязаны работать напрямую через
  *    единый Lampa.Storage, а любые быстрые кнопки/шестерёнки — вести прямо
  *    в материнские разделы настроек Lampa (Настройки -> IPTV / Плагины и т.д.).
- * 4. СРЕДА (TERMUX/ANDROID): /sdcard/Download/ULampaMax/LampaMax.js (бэкап .bak),
+ * 4. АРХИТЕКТУРА УСТРОЙСТВ (СТРОГАЯ ИЗОЛЯЦИЯ):
+ *    - Сенсорные (iPhone, iPad, Android-телефоны и планшеты в портрете и ландшафте,
+ *      hasTouch && !isTV): только mui-mobile / mui-tablet, плавный нативный тач-скролл,
+ *      свайпы и адаптация под обе ориентации (определять по меньшей стороне экрана).
+ *    - Smart TV (mui-tv): управление пультом и фокусом (.focus), без тач-логики.
+ *    - Mac / ПК (mui-desktop, !hasTouch): только мышь/клавиатура, никогда не вешать тач-фиксы.
+ * 5. СРЕДА (TERMUX/ANDROID): /sdcard/Download/ULampaMax/LampaMax.js (бэкап .bak),
  *    репо abracadabrazRU/lampamax (~/repo/p.js). ТОЛЬКО python3 (node/osascript НЕТ).
  *    Патчи до 45 строк; поднимать LAMPAMAX_VER; встраивать _lmxLog/_lmxAssert;
  *    удалять мёртвый код; в конце: cp /sdcard/Download/ULampaMax/LampaMax.js ~/repo/p.js && cd ~/repo && git commit -am "update" && git push
@@ -21,7 +27,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.9.0';
+  var LAMPAMAX_VER = '2.9.1';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {

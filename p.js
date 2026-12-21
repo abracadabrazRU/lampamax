@@ -33,11 +33,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.4.6';
+  var LAMPAMAX_VER = '3.4.7';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.4.6',
+    ver: '3.4.7',
     env: {
       isTV: function () {
         try {
@@ -7886,7 +7886,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               }, 10);
               return;
             }
-            if (menu.count == 0) return;
+            if (menu.count == 0 && !menu.favorites && !menu.search) return;
             if (menu.custom_folder) { setTimeout(function () { _this.adultView = false; _this.retroView = false; _this.subView = menu.name; _this.suppress_pilot = true; _this.build(data); }, 10); return; } if (menu.retro_folder) { setTimeout(function () { _this.adultView = false; _this.subView = ''; _this.retroView = true; _this.suppress_pilot = true; _this.build(data); }, 10); return; } if (menu.adult_folder) {
               var openAdult = function openAdult() {
                 setTimeout(function () {

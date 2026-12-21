@@ -22,7 +22,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.4.3';
+  var LAMPAMAX_VER = '2.4.6';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -361,7 +361,7 @@
       };
       document.addEventListener("click", function (e) {
         var t = e.target && e.target.closest ? e.target.closest(".selector, button, .iptv-menu__list-item, .iptv-channel, .iptv-menu__hd-toggle, .iptv-menu__search-mobile") : e.target;
-        if (!t || (t.getAttribute && t.getAttribute("data-lmx-instant") === "1")) return;
+        if (!t) return;
         var now = Date.now(), domSig = getUiSnap();
         if (t === lastEl && domSig === lastDomSig) {
           clickTs.push(now);
@@ -470,7 +470,7 @@
       var critSessCount = 0, origAddLogRef = addLog;
       addLog = function (lvl, msg) {
         origAddLogRef(lvl, msg);
-        var isUiCrit = /^(UI_FAIL|BACK_STUCK|FOLDER_FAIL)$/.test(lvl) && msg.indexOf("Noty alert:") !== 0;
+        var isUiCrit = /^(UI_FAIL|ACTION_STALL|BACK_STUCK|FOLDER_FAIL)$/.test(lvl) && msg.indexOf("Noty alert:") !== 0;
         if ((isUiCrit || (/^(ERR|PROMISE|IPTV_ERR|BLACK_SCREEN|MOD_FAIL)$/.test(lvl) && ++critSessCount >= 2))) {
           try {
             var lastAutoTg = parseInt(localStorage.getItem("lmx_auto_tg_ts") || "0", 10);
@@ -829,8 +829,10 @@
             xhr.setRequestHeader('Content-Type', 'application/json');
             xhr.onload = function () {
                 if (xhr.status === 200) {
-                    addLog('INFO', 'Logs sent to Telegram (text fallback)');
-                    if (!silent && window.Lampa && Lampa.Noty) Lampa.Noty.show('Отчёт отправлен в Telegram!');
+                    logMap[devKey] = [];
+                    try { flushLogs(); } catch (ef) {}
+                    addLog('INFO', 'Logs sent to Telegram (text) and cleared');
+                    if (!silent && window.Lampa && Lampa.Noty) Lampa.Noty.show('Отчёт отправлен в Telegram, журнал очищен!');
                 } else {
                     addLog('NET_FAIL', 'TG sendMessage HTTP ' + xhr.status);
                     if (!silent && window.Lampa && Lampa.Noty) Lampa.Noty.show('Ошибка отправки TG: ' + xhr.status);
@@ -855,8 +857,10 @@
                 xhrDoc.open('POST', 'https://api.telegram.org/bot' + token + '/sendDocument', true);
                 xhrDoc.onload = function () {
                     if (xhrDoc.status === 200) {
-                        addLog('INFO', 'Logs sent to Telegram (.txt document)');
-                        if (!silent && window.Lampa && Lampa.Noty) Lampa.Noty.show('Файл отчёта отправлен в Telegram!');
+                        logMap[devKey] = [];
+                        try { flushLogs(); } catch (ef) {}
+                        addLog('INFO', 'Logs sent to Telegram (.txt) and cleared');
+                        if (!silent && window.Lampa && Lampa.Noty) Lampa.Noty.show('Отчёт отправлен в Telegram, журнал очищен!');
                     } else {
                         sendTextFallback();
                     }
@@ -7505,8 +7509,14 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
             } else if (it.act === 'settings') {
               window._lmxReturnToHub = false;
               setTimeout(function () {
-                Lampa.Settings.create('iptv');
-              }, 80);
+                try { if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('iptv'); } catch (e) {}
+                setTimeout(function () {
+                  if (!document.body.classList.contains('settings--open') && Lampa.Settings && typeof Lampa.Settings.main === 'function') {
+                    Lampa.Settings.main();
+                    setTimeout(function () { Lampa.Settings.create('iptv'); }, 60);
+                  }
+                }, 150);
+              }, 260);
             } else if (it.act === 'bugreport') {
               var enC = Lampa.Controller && Lampa.Controller.enabled ? Lampa.Controller.enabled().name : '?';
               if (typeof window._lmxLog === 'function') window._lmxLog('UI_FAIL', 'Manual bugreport | body=' + document.body.className + ' | ctrl=' + enC + ' | trail=' + (window._lmxGetTrail ? window._lmxGetTrail().join(' -> ') : ''));
@@ -7674,12 +7684,19 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
             var wrapHandler = function (e) {
               lastBackdropCloseTs = Date.now();
               window._lmxLastToolTapTs = Date.now();
+              if (typeof window._lmxLog === 'function') {
+                var lbl = (el.textContent || el.className || 'tool').trim().slice(0, 20);
+                window._lmxLog('INFO', 'Mobile tool tap [' + lbl + '] via ' + (e ? e.type : 'direct'));
+              }
               handler(e);
             };
             el.setAttribute('data-lmx-instant', '1');
-            el.addEventListener('touchend', wrapHandler, true);
+            el.addEventListener('pointerdown', function (e) {
+              if (e && e.button && e.button !== 0) return;
+              wrapHandler(e);
+            }, true);
             el.addEventListener('click', function (e) {
-              if (Date.now() - lock < 500) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+              if (Date.now() - lock < 600) { e.stopImmediatePropagation(); e.preventDefault(); return; }
               wrapHandler(e);
             }, true);
           };

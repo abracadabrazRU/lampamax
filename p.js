@@ -32,11 +32,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.2.6';
+  var LAMPAMAX_VER = '3.2.7';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.2.6',
+    ver: '3.2.7',
     env: {
       isTV: function () {
         try {
@@ -9319,7 +9319,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     
 
     function add() {
-      var button = $("<li class=\"menu__item selector\">\n            <div class=\"menu__ico\">\n                <svg height=\"36\" viewBox=\"0 0 38 36\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n                    <rect x=\"2\" y=\"8\" width=\"34\" height=\"21\" rx=\"3\" stroke=\"currentColor\" stroke-width=\"3\"/>\n                    <line x1=\"13.0925\" y1=\"2.34874\" x2=\"16.3487\" y2=\"6.90754\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n                    <line x1=\"1.5\" y1=\"-1.5\" x2=\"9.31665\" y2=\"-1.5\" transform=\"matrix(-0.757816 0.652468 0.652468 0.757816 26.197 2)\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n                    <line x1=\"9.5\" y1=\"34.5\" x2=\"29.5\" y2=\"34.5\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n                </svg>\n            </div>\n            <div class=\"menu__text\">".concat('IPTV', "</div>\n        </li>"));
+      var button = $("<li class=\"menu__item selector\" data-lmx-iptv=\"1\">\n            <div class=\"menu__ico\">\n                <svg height=\"36\" viewBox=\"0 0 38 36\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n                    <rect x=\"2\" y=\"8\" width=\"34\" height=\"21\" rx=\"3\" stroke=\"currentColor\" stroke-width=\"3\"/>\n                    <line x1=\"13.0925\" y1=\"2.34874\" x2=\"16.3487\" y2=\"6.90754\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n                    <line x1=\"1.5\" y1=\"-1.5\" x2=\"9.31665\" y2=\"-1.5\" transform=\"matrix(-0.757816 0.652468 0.652468 0.757816 26.197 2)\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n                    <line x1=\"9.5\" y1=\"34.5\" x2=\"29.5\" y2=\"34.5\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n                </svg>\n            </div>\n            <div class=\"menu__text\">".concat('IPTV', "</div>\n        </li>"));
       button.on('hover:enter', function () {
         if (Compat.iptvEnabled()) {
           if (Lampa.Activity.active() && Lampa.Activity.active().component == 'iptv') return Lampa.Activity.active().activity.component.playlist();
@@ -9362,14 +9362,23 @@ Lampa.Component.add('iptv', Component);
         })["catch"](function () { if (typeof onFinish === 'function') onFinish(); });
       })["catch"](function () {})["finally"](function () { window._iptvWarmPromise = null; });
     };
-    if (window.appready) add();else {
+    var _addRetries = 0;
+      function safeAddIptvMenu() {
+        if (document.querySelector('.menu .menu__list')) {
+          if (!document.querySelector('.menu .menu__item[data-lmx-iptv="1"]')) add();
+          if (window.LMX && LMX.ok) LMX.ok('08_IPTV');
+        } else if (_addRetries++ < 40) {
+          setTimeout(safeAddIptvMenu, 250);
+        }
+      }
+      if (window.appready) safeAddIptvMenu();
       Lampa.Listener.follow('app', function (e) {
-        if (e.type == 'ready') add();
+        if (e.type == 'ready') safeAddIptvMenu();
       });
     }
-  }
 
-  if (!window.plugin_iptv_ready) {
+    if (!window._lmxIptvStarted) {
+      window._lmxIptvStarted = true;
     try {
       startPlugin();
     } catch (e) {

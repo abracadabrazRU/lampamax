@@ -32,11 +32,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.2.5';
+  var LAMPAMAX_VER = '3.2.6';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.2.5',
+    ver: '3.2.6',
     env: {
       isTV: function () {
         try {
@@ -65,15 +65,24 @@
         return 'PC';
       }
     },
+    status: {},
+    ok: function (modName) { LMX.status[modName] = 'OK'; },
     run: function (modName, fn) {
       try {
-        return fn(LMX.env);
+        var res = fn(LMX.env);
+        LMX.status[modName] = 'OK';
+        return res;
       } catch (e) {
+        LMX.status[modName] = 'ERR';
+        var ori = (window.innerWidth > window.innerHeight) ? 'LAND' : 'PORT';
         var msg = (e && (e.stack || e.message)) ? (e.stack || e.message) : String(e);
-        if (typeof window._lmxLog === 'function') window._lmxLog('MOD_ERR', '[' + modName + '|' + LMX.env.deviceTag() + '] ' + msg);
+        if (typeof window._lmxLog === 'function') window._lmxLog('MOD_ERR', '[' + modName + '|' + LMX.env.deviceTag() + '|' + ori + '] ' + msg);
         console.error('[LampaMax][' + modName + ']', e);
       }
-    }
+    },
+    onTV: function (modName, fn) { if (LMX.env.isTV()) return LMX.run(modName + ':TV', fn); },
+    onTouch: function (modName, fn) { if (LMX.env.isTouchDevice()) return LMX.run(modName + ':TOUCH', fn); },
+    onPC: function (modName, fn) { if (LMX.env.isPC()) return LMX.run(modName + ':PC', fn); }
   };
 
   if (window._lmxBootDone) return;

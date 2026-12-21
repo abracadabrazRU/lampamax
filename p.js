@@ -17,7 +17,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.6.1';
+  var LAMPAMAX_VER = '2.6.2';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -356,7 +356,7 @@
       };
       document.addEventListener("click", function (e) {
         var t = e.target && e.target.closest ? e.target.closest(".selector, button, .iptv-menu__list-item, .iptv-channel, .iptv-menu__hd-toggle, .iptv-menu__search-mobile") : e.target;
-        if (!t) return;
+        if (!t || (t.closest && t.closest(".iptv-mobile-tools"))) return;
         var now = Date.now(), domSig = getUiSnap();
         if (t === lastEl && domSig === lastDomSig) {
           clickTs.push(now);
@@ -7503,20 +7503,31 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               if (act && act.activity && act.activity.component && typeof act.activity.component.playlist === 'function') act.activity.component.playlist();
             } else if (it.act === 'settings') {
               window._lmxReturnToHub = false;
+              window._lmxIptvGearSettingsOpen = true;
               document.body.classList.remove('selectbox--open');
               var sb = document.querySelector('.selectbox');
               if (sb && sb.parentNode) sb.parentNode.removeChild(sb);
               document.body.classList.add('settings--open');
-              var stEl = document.querySelector('.settings');
-              if (stEl) { stEl.style.display = ''; stEl.style.pointerEvents = ''; }
+              if (!window._lmxIptvGearBackHooked && Lampa.Settings && Lampa.Settings.listener) {
+                window._lmxIptvGearBackHooked = true;
+                var restoreIptvFromSt = function () {
+                  if (!window._lmxIptvGearSettingsOpen) return;
+                  window._lmxIptvGearSettingsOpen = false;
+                  document.body.classList.remove('settings--open');
+                  if (Lampa.Settings && typeof Lampa.Settings.close === 'function') { try { Lampa.Settings.close(); } catch (ec) {} }
+                  var act = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
+                  if (act && act.component === 'iptv' && window._iptvActiveChannels && window._iptvActiveChannels.active) {
+                    setTimeout(function () { window._iptvActiveChannels.active.toggle(); }, 40);
+                  }
+                };
+                Lampa.Settings.listener.follow('close', restoreIptvFromSt);
+                Lampa.Settings.listener.follow('open', function (ev) { if (ev && ev.name === 'main') restoreIptvFromSt(); });
+              }
               try {
                 if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('iptv');
               } catch (e) {
                 if (typeof window._lmxLog === 'function') window._lmxLog('ERR', 'Gear settings err: ' + e);
               }
-              setTimeout(function () {
-                if (window._lmxAssert) window._lmxAssert('UI_FAIL', document.body.classList.contains('settings--open'), 'Settings overlay did not open from gear');
-              }, 250);
             } else if (it.act === 'bugreport') {
               var enC = Lampa.Controller && Lampa.Controller.enabled ? Lampa.Controller.enabled().name : '?';
               if (typeof window._lmxLog === 'function') window._lmxLog('UI_FAIL', 'Manual bugreport | body=' + document.body.className + ' | ctrl=' + enC + ' | trail=' + (window._lmxGetTrail ? window._lmxGetTrail().join(' -> ') : ''));

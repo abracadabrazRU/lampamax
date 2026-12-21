@@ -5,8 +5,8 @@
  *    проверь и коротко отчитайся: применился ли последний патч, какая сейчас
  *    LAMPAMAX_VER, валиден ли синтаксис и не задет ли блок [FROZEN_GUIDE].
  * 2. АУДИТ И КОМАНДЫ: 17-уровневый аудит (ПК, iOS/Android, Android TV, Tizen/webOS)
- *    делится на 2 прохода («х1 х2» и «х3 х4») или по одному («х1»-«х4»;
- *    «х5» = ссылки GitHub/jsDelivr; «аудит стоп» = стоп). Одиночная «х» не запускает.
+ *    по «ххх» автоматически чередуется в 2 прохода (1-й «ххх» = х1+х2,
+ *    2-й «ххх» = х3+х4; также доступны «х1»-«х4»; «х5» = ссылки; «аудит стоп» = стоп).
  * 3. НАСТРОЙКИ (ЕДИНАЯ «МАТЬ»): ЗАПРЕЩЕНО плодить дублирующие меню, модалки и
  *    локальные кэши настроек! Все настройки обязаны работать напрямую через
  *    единый Lampa.Storage, а любые быстрые кнопки/шестерёнки — вести прямо
@@ -32,11 +32,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.3.3';
+  var LAMPAMAX_VER = '3.3.4';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.3.3',
+    ver: '3.3.4',
     env: {
       isTV: function () {
         try {

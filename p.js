@@ -22,7 +22,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.2.6';
+  var LAMPAMAX_VER = '2.2.7';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -5804,10 +5804,12 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         load(url);
       });
     },
+    _plInflight: {},
     playlist: function playlist(data) {
       var _this5 = this;
       var id = data.id;
-      return new Promise(function (resolve, reject) {
+      if (!data.text && _this5._plInflight[id]) return _this5._plInflight[id];
+      var prom = new Promise(function (resolve, reject) {
         Promise.all([DB.getDataAnyCase('playlist', id), Params.get(id)]).then(function (result) {
           var playlist = result[0];
           var params = result[1];
@@ -5898,6 +5900,11 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           reject(e);
         });
       });
+      if (!data.text) {
+        _this5._plInflight[id] = prom;
+        prom["finally"](function () { delete _this5._plInflight[id]; });
+      }
+      return prom;
     },
     program: function program(data) {
       var _this6 = this;
@@ -7458,7 +7465,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               else if (it.act === 'hch') { if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl); HiddenChannels.showSelect(); }
               else if (it.act === 'moves') { if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl); Moves.showSelect(window.cub_iptv_raw_channels || chList); }
               else if (it.act === 'reload') { if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl); window._iptvWarmCache = null; window._iptvLogosBgRunning = false; window._iptvForceReload = true; _logoCache = { ok: {}, bad: {}, count: 0 }; try { sessionStorage.removeItem('iptv_bad_logos'); } catch (le) {} var pid = Pilot.notebook('playlist'); if (pid) { try { localStorage.removeItem('iptv_sync_playlist_' + pid); } catch (se) {} DB.deleteData('playlist', pid)["finally"](function () { Filters.reload(); }); } else Filters.reload(); Compat.noty('Принудительное обновление плейлиста...'); }
-              else if (it.act === 'epg') { if (!guideUrl) { window._lmxReturnToHub = false; if (Lampa.Controller) Lampa.Controller.toggle('content'); Lampa.Settings.create('lmx_guide'); Compat.noty('Укажите ссылку на XMLTV телегид'); } else { if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl); if (window.LMXGuide) { Compat.noty('Загрузка телегида...'); LMXGuide.update(true); } } }
+              else if (it.act === 'epg') { if (!guideUrl || guideUrl === 'https://iptvx.one') { window._lmxReturnToHub = false; if (Lampa.Controller) Lampa.Controller.toggle('content'); Lampa.Settings.create('lmx_guide'); Compat.noty('Укажите прямую ссылку на .xml или .xml.gz телегид'); } else { if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl); if (window.LMXGuide) { Compat.noty('Загрузка телегида...'); LMXGuide.update(true); } } }
               else if (it.act === 'playlists') { if (Lampa.Controller) Lampa.Controller.toggle('content'); var act = Lampa.Activity.active(); if (act && act.activity && act.activity.component && typeof act.activity.component.playlist === 'function') act.activity.component.playlist(); }
               else if (it.act === 'settings') { window._lmxReturnToHub = false; Lampa.Settings.create('iptv', { onBack: function () { if (window._lmxForceCloseOverlay) window._lmxForceCloseOverlay('gear_settings_back'); } }); }
             }, 140);
@@ -8783,7 +8790,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
         _this4.listener.send('display', _this4);
       });
     },
-    destroy: function () { this._destroyed=true;this._loadSeq=(this._loadSeq||0)+1; this.menu.destroy(); this.icons.destroy(); this.details.destroy(); this.inner_listener.destroy(); if (window._iptvActiveChannels === this) window._iptvActiveChannels = null; this.active = false; this.raw_channels = null; this.last_data = null; this.playlist_data = null; this.html.remove(); }
+    destroy: function () { this._destroyed=true;this._loadSeq=(this._loadSeq||0)+1; if (this._play_timer) { clearInterval(this._play_timer); this._play_timer = null; } if (this._play_destroy) { try { Lampa.Player.listener.remove('destroy', this._play_destroy); } catch (e) {} this._play_destroy = null; } if (this._play_err) { try { Lampa.Player.listener.remove('error', this._play_err); } catch (e) {} this._play_err = null; } this.menu.destroy(); this.icons.destroy(); this.details.destroy(); this.inner_listener.destroy(); if (window._iptvActiveChannels === this) window._iptvActiveChannels = null; this.active = false; this.raw_channels = null; this.last_data = null; this.playlist_data = null; this.html.remove(); }
   });
   function Component() {
     var html = document.createElement('div');
@@ -9647,9 +9654,15 @@ Lampa.Component.add('iptv', Component);
         curPlayUrl = (d && d.url) ? String(d.url) : '';
         var _acObj = window._iptvActiveChannels;
         var _idxCh = (_acObj && _acObj.icons && Array.isArray(_acObj.icons.icons_clone) && typeof window._iptvCurChannelIdx === 'number') ? _acObj.icons.icons_clone[window._iptvCurChannelIdx] : null;
-        var _rawName = (_acObj && _acObj._current_playing_orig && _acObj._current_playing_orig.name) || (_idxCh && _idxCh.name) || '';
-        var _realCh = _rawName ? window._lmxUtils.clearName(_rawName) : '';
-        curPlayTitle = (d && d.title && d.title !== 'Видео') ? String(d.title) : (_realCh || (d && d.title) || 'Видео');
+        var _pickTitle = function () {
+          var ac = window._iptvActiveChannels;
+          var ic = (ac && ac.icons && Array.isArray(ac.icons.icons_clone) && typeof window._iptvCurChannelIdx === 'number') ? ac.icons.icons_clone[window._iptvCurChannelIdx] : null;
+          var rn = (ac && ac._current_playing_orig && ac._current_playing_orig.name) || (ic && ic.name) || '';
+          var rc = rn ? window._lmxUtils.clearName(rn) : '';
+          return (d && d.title && d.title !== 'Видео' && d.title !== 'Video') ? String(d.title) : (rc || (d && d.title) || 'Видео');
+        };
+        curPlayTitle = _pickTitle();
+        setTimeout(function () { if (curPlayTitle === 'Видео' || curPlayTitle === 'Video') curPlayTitle = _pickTitle(); }, 250);
         boundVid = null;
         if (blkTimer) clearInterval(blkTimer);
         var startTs = Date.now(), is4K = /(4k|uhd|hdr|2160|60fps|50fps|hevc|h265)/i.test(curPlayTitle);

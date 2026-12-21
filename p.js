@@ -21,7 +21,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.8.2';
+  var LAMPAMAX_VER = '2.8.3';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -10079,9 +10079,10 @@ Lampa.Component.add('iptv', Component);
             window._lmxGearStBackHooked = true;
             Lampa.Settings.listener.follow('open', function (ev) { if (ev && ev.name === 'main' && window._lmxBackToIptvFromSt) { window._lmxBackToIptvFromSt = false; setTimeout(function () { if (window._lmxForceCloseOverlay) window._lmxForceCloseOverlay('gear_st_back'); }, 30); } });
           }
-          if (Lampa.Controller && Lampa.Controller.toggle) Lampa.Controller.toggle('settings');
-          else if (Lampa.Settings && Lampa.Settings.main) Lampa.Settings.main();
-          setTimeout(function () { if (Lampa.Settings && Lampa.Settings.create) Lampa.Settings.create('iptv'); }, 60);
+          if (Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+            Lampa.Settings.create('main');
+            setTimeout(function () { Lampa.Settings.create('iptv'); }, 80);
+          }
         } else if (btn.classList.contains('favorites--menu-item')) {
           var mObjF = window._lmxActiveMenuObj || (window._iptvActiveChannels && window._iptvActiveChannels.menu);
           if (mObjF && mObjF.menu) {
@@ -10093,7 +10094,11 @@ Lampa.Component.add('iptv', Component);
             var fAll = Favorites.list();
             var fShow = Compat.field('iptv_only_hd', false) ? fAll.filter(function (c) { return Filters.isHD(c); }) : fAll;
             mObjF.listener.send('icons-load', { menu: { name: Lampa.Lang.translate('settings_input_links'), favorites: true }, icons: fShow });
-            if (!fShow.length) Compat.noty('Список избранных каналов пуст');
+            if (!fShow.length) {
+              var chBox = document.querySelector('.activity--active .iptv-channels');
+              if (chBox) chBox.innerHTML = '<div style="padding:2.5em 1em;text-align:center;opacity:0.6;width:100%">Список избранных каналов пуст</div>';
+              Compat.noty('Список избранных каналов пуст');
+            }
           }
         } else if (btn.classList.contains('iptv-menu__search-mobile') || btn.classList.contains('search--menu-item')) {
           var mObj = window._lmxActiveMenuObj || (window._iptvActiveChannels && window._iptvActiveChannels.menu);

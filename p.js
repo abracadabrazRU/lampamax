@@ -27,7 +27,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.9.8';
+  var LAMPAMAX_VER = '2.9.9';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     var _isNewer = function (a, b) {
@@ -288,7 +288,7 @@
           var xhr = this;
           xhr.addEventListener("loadend", function () { if (xhr._lmxAborted) return;
             var dt = Date.now() - (xhr._lmxT0 || Date.now());
-            var isNoiseUrl = /(\/gst\/echo|personal\.lampa|\/(?:api\/storage\/data|api\/ad|timeline|ad|metric|stat|health)\/|cors\/check|z01\.online|bwa\.ad|skaz\.tv|api\.themoviedb\.org|(?:raw\.githubusercontent\.com|abracadabrazru\.github\.io|(?:cdn|fastly|gcore)\.jsdelivr\.net\/gh|mirror\.ghproxy\.com).*abracadabrazRU)/i.test(xhr._lmxUrl || "") || (xhr.status === 404 && /\/api\/backup\/export/i.test(xhr._lmxUrl || ""));
+            var isNoiseUrl = /(\/gst\/echo|personal\.lampa|\/(?:api\/storage\/data|api\/ad|timeline|ad|metric|stat|health)\/|cors\/check|z01\.online|bwa\.ad|skaz\.tv|api\.themoviedb\.org|(?:raw\.githubusercontent\.com|abracadabrazru\.github\.io|(?:cdn|fastly|gcore)\.jsdelivr\.net\/gh|ghfast\.top|ghproxy\.net).*abracadabrazRU)/i.test(xhr._lmxUrl || "") || (xhr.status === 404 && /\/api\/backup\/export/i.test(xhr._lmxUrl || ""));
             if (!isNoiseUrl && (xhr.status >= 400 || (xhr.status === 0 && xhr._lmxUrl && xhr._lmxUrl.indexOf("http") === 0))) {
               addLog("NET_FAIL", "XHR HTTP " + xhr.status + " (" + dt + "ms) -> " + xhr._lmxUrl);
             } else if (!isNoiseUrl && dt > 8000 && xhr._lmxUrl) {
@@ -9689,31 +9689,46 @@ Lampa.Component.add('iptv', Component);
       if (!manual && Date.now() - lastTry < 300000) return;
       if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show('Проверка обновлений LampaMax...');
       var ts = Date.now();
-      var rawUrl = 'https://raw.githubusercontent.' + 'com/abracadabrazRU/lampamax/main/p.js?t=' + ts;
+      var rawClean = 'https://raw.githubusercontent.' + 'com/abracadabrazRU/lampamax/main/p.js';
       var mirrors = [
-        'https://fastly.jsdelivr.' + 'net/gh/abracadabrazRU/lampamax@main/p.js?t=' + ts,
-        'https://gcore.jsdelivr.' + 'net/gh/abracadabrazRU/lampamax@main/p.js?t=' + ts,
-        'https://mirror.ghproxy.' + 'com/' + rawUrl,
+        rawClean + '?t=' + ts,
         'https://abracadabrazru.github.' + 'io/lampamax/p.js?t=' + ts,
-        rawUrl
+        'https://ghfast.' + 'top/' + rawClean + '?t=' + ts,
+        'https://ghproxy.' + 'net/' + rawClean + '?t=' + ts,
+        'https://fastly.jsdelivr.' + 'net/gh/abracadabrazRU/lampamax@main/p.js?t=' + ts
       ];
-      var tryMirror = function (idx) {
-        if (idx >= mirrors.length) {
-          if (window._lmxLog) window._lmxLog('NET_FAIL', 'All update mirrors failed (manual=' + (manual ? 1 : 0) + ')');
-          if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show('Не удалось связаться с сервером обновлений');
-          return;
+      var isNewerVer = function (a, b) {
+        var pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+        for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+          if ((pa[i] || 0) > (pb[i] || 0)) return true;
+          if ((pa[i] || 0) < (pb[i] || 0)) return false;
         }
+        return false;
+      };
+      var settled = false, failedCount = 0, errs = [];
+      var onAnyFail = function (idx, reason) {
+        errs.push('m' + idx + ':' + reason);
+        if (++failedCount >= mirrors.length && !settled) {
+          settled = true;
+          if (window._lmxLog) window._lmxLog('NET_FAIL', 'Update mirrors failed (' + errs.join(', ') + ')');
+          if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show('Не удалось связаться с сервером обновлений');
+        }
+      };
+      mirrors.forEach(function (mUrl, idx) {
         var req = new XMLHttpRequest();
-        req.open('GET', mirrors[idx], true);
-        req.timeout = 8000;
+        req.open('GET', mUrl, true);
+        req.timeout = 9000;
         req.onload = function () {
+          if (settled) return;
           if (req.status !== 200 || !req.responseText || req.responseText.indexOf('plugin_lampamax_ready') === -1) {
-            tryMirror(idx + 1);
+            onAnyFail(idx, 'HTTP_' + req.status);
             return;
           }
           var txt = req.responseText;
           var m = txt.slice(0, 2500).match(/LAMPAMAX_VER\s*=\s*['"]([0-9.]+)['"]/);
-          if (m && m[1] && m[1] !== LAMPAMAX_VER) {
+          if (!m || !m[1]) { onAnyFail(idx, 'NO_VER'); return; }
+          if (isNewerVer(m[1], LAMPAMAX_VER)) {
+            settled = true;
             sessionStorage.setItem('lmx_upd_try_ts', String(Date.now()));
             try {
               localStorage.setItem('lmx_hot_code', txt); localStorage.setItem('lmx_hot_ver', m[1]);
@@ -9723,17 +9738,18 @@ Lampa.Component.add('iptv', Component);
                 localStorage.setItem('lmx_hot_code', txt); localStorage.setItem('lmx_hot_ver', m[1]);
               } catch (eS2) { if (window._lmxLog) window._lmxLog('STORAGE_FULL', 'Hot-cache save failed: ' + eS2); }
             }
-            if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Hot-update cached: ' + LAMPAMAX_VER + ' -> ' + m[1]);
+            if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Hot-update cached from m' + idx + ': ' + LAMPAMAX_VER + ' -> ' + m[1]);
             if (window.Lampa && Lampa.Noty) Lampa.Noty.show('🚀 Обновление LampaMax v' + m[1] + ' загружено — перезапуск...');
-            setTimeout(function () { location.reload(); }, 1100);
-          } else if (manual && window.Lampa && Lampa.Noty) {
-            Lampa.Noty.show('✅ Установлена актуальная версия v' + LAMPAMAX_VER);
+            setTimeout(function () { location.reload(); }, 1000);
+          } else {
+            settled = true;
+            if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show('✅ Установлена актуальная версия v' + LAMPAMAX_VER);
           }
         };
-        req.onerror = req.ontimeout = function () { tryMirror(idx + 1); };
+        req.onerror = function () { if (!settled) onAnyFail(idx, 'ERR'); };
+        req.ontimeout = function () { if (!settled) onAnyFail(idx, 'TIMEOUT'); };
         req.send();
-      };
-      tryMirror(0);
+      });
     } catch (e) {}
   };
   setTimeout(function () { window._lmxCheckGithubUpdate(false); }, 9000);

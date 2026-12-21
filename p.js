@@ -22,7 +22,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.2.2';
+  var LAMPAMAX_VER = '2.2.3';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -6984,10 +6984,11 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         var chSig = (channel.url || '') + '|' + (channel.id || '') + '|' + channel.name;
         this.wait_for = chSig;
         if (this._epgDebounce) clearTimeout(this._epgDebounce);
-
         if (channel.id || channel.name) {
           this.progm.text(Lampa.Lang.translate('loading') + '...');
-          Api.program({
+          this._epgDebounce = setTimeout(function () {
+            if (_this2.wait_for !== chSig) return;
+            Api.program({
             name: channel.name,
             channel_id: channel.id,
             alt_ids: channel._alt_epg_ids || [],
@@ -7004,9 +7005,9 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           })["catch"](function () {
             if (_this2.wait_for == chSig) {
               _this2.empty();
-              
             }
           });
+          }, 180);
         } else {
           this.empty();
           if (this.desc) { this.desc.html('<div style="opacity:.85;font-size:.95em;color:#fbbf24">' + (window.LMXGuide && LMXGuide.status ? LMXGuide.status : 'нет данных о канале') + '</div>'); this.desc.addClass('visible'); }
@@ -9644,7 +9645,7 @@ Lampa.Component.add('iptv', Component);
     }
 
     if (Lampa.Player && Lampa.Player.listener) {
-      Lampa.Player.listener.follow('start', function (d) {
+      Lampa.Player.listener.follow('start', function (d) { var oldV = document.querySelector('.player video'); if (oldV) { oldV._ldf = -1; oldV._lmxAudioChecked = false; }
         curPlayUrl = (d && d.url) ? String(d.url) : '';
         var _acObj = window._iptvActiveChannels;
         var _idxCh = (_acObj && _acObj.icons && Array.isArray(_acObj.icons.icons_clone) && typeof window._iptvCurChannelIdx === 'number') ? _acObj.icons.icons_clone[window._iptvCurChannelIdx] : null;
@@ -10005,7 +10006,8 @@ Lampa.Component.add('iptv', Component);
     setInterval(function () {
       if (document.hidden) return;
       var box = document.querySelector('.iptv-channels');
-      if (box && box.children.length > 450) {
+      if (!box) return;
+      if (box.children.length > 450) {
         var rm = box.children.length - 250;
         for (var i = 0; i < rm; i++) {
           var first = box.firstElementChild;

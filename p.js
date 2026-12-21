@@ -22,7 +22,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.4.6';
+  var LAMPAMAX_VER = '2.4.7';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -7672,33 +7672,22 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         if (window.iptv_mobile) {
           var bindInstantTap = function (el, fn) {
             var lock = 0;
-            var handler = function (e) {
-              if (e && e.preventDefault) e.preventDefault();
-              if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
+            var run = function (e) {
               if (e && e.stopPropagation) e.stopPropagation();
               var now = Date.now();
               if (now - lock < 450) return;
               lock = now;
-              fn(e ? e.type : 'direct');
-            };
-            var wrapHandler = function (e) {
-              lastBackdropCloseTs = Date.now();
-              window._lmxLastToolTapTs = Date.now();
+              lastBackdropCloseTs = now;
+              window._lmxLastToolTapTs = now;
               if (typeof window._lmxLog === 'function') {
-                var lbl = (el.textContent || el.className || 'tool').trim().slice(0, 20);
-                window._lmxLog('INFO', 'Mobile tool tap [' + lbl + '] via ' + (e ? e.type : 'direct'));
+                var lbl = (el.textContent || 'search').trim().slice(0, 20);
+                window._lmxLog('INFO', 'Mobile tool tap [' + lbl + '] via ' + (e ? e.type : 'enter'));
               }
-              handler(e);
+              fn(e ? e.type : 'enter');
             };
-            el.setAttribute('data-lmx-instant', '1');
-            el.addEventListener('pointerdown', function (e) {
-              if (e && e.button && e.button !== 0) return;
-              wrapHandler(e);
-            }, true);
-            el.addEventListener('click', function (e) {
-              if (Date.now() - lock < 600) { e.stopImmediatePropagation(); e.preventDefault(); return; }
-              wrapHandler(e);
-            }, true);
+            el.classList.add('selector');
+            $(el).on('hover:enter', run);
+            el.addEventListener('click', run, false);
           };
           var mobToolsWrap = document.createElement('div');
           mobToolsWrap.addClass('iptv-mobile-tools');
@@ -7712,13 +7701,13 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
 
           var hdBtn = document.createElement('div');
           var isHdInit = typeof window._iptvOnlyHdState === 'boolean' ? window._iptvOnlyHdState : (localStorage.getItem('iptv_only_hd') === 'true' || localStorage.getItem('iptv_only_hd') === '1');
-          hdBtn.addClass('iptv-menu__list-item iptv-menu__hd-toggle' + (isHdInit ? ' active' : ''));
+          hdBtn.addClass('iptv-menu__list-item iptv-menu__hd-toggle selector' + (isHdInit ? ' active' : ''));
           hdBtn.text('HD');
           bindInstantTap(hdBtn, function () { applyHdLive(hdBtn, false); });
           mobToolsWrap.append(hdBtn);
 
           var mgrBtn = document.createElement('div');
-          mgrBtn.addClass('iptv-menu__list-item iptv-menu__hd-toggle');
+          mgrBtn.addClass('iptv-menu__list-item iptv-menu__hd-toggle selector');
           mgrBtn.text('⚙️');
           mgrBtn.style.padding = '0.45em 0.56em';
           bindInstantTap(mgrBtn, function () { _this._openGearModal(data.playlist.channels); });

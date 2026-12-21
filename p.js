@@ -27,11 +27,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.2.0';
+  var LAMPAMAX_VER = '3.2.1';
   function _lmxBoot() {
   /* === [MOD:ENV_AND_RUNNER] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.2.0',
+    ver: '3.2.1',
     env: {
       isTV: function () {
         try { return !!(window.Lampa && Lampa.Platform && typeof Lampa.Platform.tv === 'function' && Lampa.Platform.tv()); } catch (e) { return false; }
@@ -10109,7 +10109,8 @@ Lampa.Component.add('iptv', Component);
         }, 350);
       };
       document.addEventListener('click', runUiProbe, true);
-
+    }
+  })();
   }
   if (window.Lampa && window.Lampa.Storage && window.Lampa.Listener) {
     _lmxBoot();
@@ -10123,6 +10124,4 @@ Lampa.Component.add('iptv', Component);
     setTimeout(function () { clearInterval(_lmxWaitT); }, 15000);
   }
 
-})();
-  }
 })();

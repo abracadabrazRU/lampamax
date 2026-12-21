@@ -9381,6 +9381,11 @@ Lampa.Component.add('iptv', Component);
       window._lmxIptvStarted = true;
       try {
         startPlugin();
+      if (window.LampaMax && typeof LampaMax.register === 'function') {
+        ['proxy', 'ui', 'collections', 'iptv'].forEach(function (m) {
+          if (suiteEnabled(m)) LampaMax.register(m, { group: 'modules' });
+        });
+      }
         if (window.LampaMax && typeof LampaMax.register === 'function') LampaMax.register('iptv', { group: 'modules' });
       } catch (e) {
         if (typeof window._lmxLog === 'function') window._lmxLog('IPTV_ERR', 'startPlugin failed: ' + (e && e.message ? e.message : e));

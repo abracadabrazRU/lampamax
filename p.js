@@ -27,20 +27,38 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.2.1';
+  var LAMPAMAX_VER = '3.2.2';
   function _lmxBoot() {
-  /* === [MOD:ENV_AND_RUNNER] === */
+  /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.2.1',
+    ver: '3.2.2',
     env: {
       isTV: function () {
-        try { return !!(window.Lampa && Lampa.Platform && typeof Lampa.Platform.tv === 'function' && Lampa.Platform.tv()); } catch (e) { return false; }
+        try {
+          if (window._lmxUtils && typeof window._lmxUtils.isTV === 'function') return window._lmxUtils.isTV();
+          if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.tv === 'function' && Lampa.Platform.tv()) return true;
+        } catch (e) {}
+        return /Tizen|Web0S|WebOS|SMART-TV|SmartTV|Android ?TV|Apple ?TV|CrKey|HbbTV|NETTV|VESTEL/i.test(navigator.userAgent || '');
       },
+      hasTouch: function () {
+        try { return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0); } catch (e) { return false; }
+      },
+      isTouchDevice: function () { return LMX.env.hasTouch() && !LMX.env.isTV(); },
       isMobile: function () {
-        try { return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') && !LMX.env.isTV(); } catch (e) { return false; }
+        if (!LMX.env.isTouchDevice()) return false;
+        return Math.min(window.innerWidth || 0, window.innerHeight || 0) <= 600;
       },
-      isPC: function () { return !LMX.env.isTV() && !LMX.env.isMobile(); },
-      deviceTag: function () { return LMX.env.isTV() ? 'TV' : (LMX.env.isMobile() ? 'MOBILE' : 'PC'); }
+      isTablet: function () {
+        if (!LMX.env.isTouchDevice()) return false;
+        return Math.min(window.innerWidth || 0, window.innerHeight || 0) > 600;
+      },
+      isPC: function () { return !LMX.env.isTV() && !LMX.env.hasTouch(); },
+      deviceTag: function () {
+        if (LMX.env.isTV()) return 'TV';
+        if (LMX.env.isMobile()) return 'MOBILE';
+        if (LMX.env.isTablet()) return 'TABLET';
+        return 'PC';
+      }
     },
     run: function (modName, fn) {
       try {
@@ -144,6 +162,7 @@
   } catch (e) {}
 
   (function () {
+    /* === [MOD:02_TELEMETRY] === */
     if (window._lmxLoggerReady) return;
     window._lmxLoggerReady = true;
     var ua = navigator.userAgent || "";
@@ -1473,6 +1492,7 @@
       }, 150);
     }, 90);
   };
+  /* === [MOD:03_SETTINGS_HUB] === */
   function initSuiteHub() {
     if (!Lampa.SettingsApi) return;
     Lampa.SettingsApi.addComponent({
@@ -1700,7 +1720,7 @@
     Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') initSuiteHub(); });
   } else initSuiteHub();
 
-  /* === MODULE: PROXY === */
+  /* === [MOD:04_PROXY] === */
   if (suiteEnabled('proxy')) { try {
 (function () {
     'use strict';
@@ -2569,7 +2589,7 @@
   } catch (guideErr) { console.error('LampaMax Guide:', guideErr); } }
 /* === [FROZEN_GUIDE_END] === */
 
-/* === MODULE: UI === */
+/* === [MOD:05_UI_COMMON] === */
   if (suiteEnabled('ui')) { try {
 (function () {
   'use strict';
@@ -3207,6 +3227,7 @@
     }, 1500);
   }
 
+  /* === [MOD:06_UI_DEVICE_ISOLATED] === */
   function addHeaderAndMenuButtons() {
     var headActions = document.querySelector('.head__actions');
     if (headActions && !document.getElementById('mui-reload-btn')) {
@@ -3345,7 +3366,7 @@
 
   } catch (modErr) { var _em = (modErr && (modErr.message || modErr.name)) || 'EmptyError'; var _es = (modErr && modErr.stack) || ''; if (typeof window._lmxLog === 'function') window._lmxLog('MOD_FAIL', 'LampaMax UI: ' + _em + (_es ? '\n' + _es : '')); } }
 
-  /* === MODULE: COLLECTIONS === */
+  /* === [MOD:07_COLLECTIONS] === */
   if (suiteEnabled('collections')) { try {
 !function() {
     "use strict";
@@ -3597,7 +3618,7 @@
 
   } catch (modErr) { var _em = (modErr && (modErr.message || modErr.name)) || 'EmptyError'; var _es = (modErr && modErr.stack) || ''; if (typeof window._lmxLog === 'function') window._lmxLog('MOD_FAIL', 'LampaMax Collections: ' + _em + (_es ? '\n' + _es : '')); } }
 
-  /* === [MOD:IPTV_ALL] === */
+  /* === [MOD:08_IPTV_CORE] === */
   if (suiteEnabled('iptv')) { try {
 (function () {
 'use strict';
@@ -7405,6 +7426,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
     return Search;
   }();
 
+  /* === [MOD:09_IPTV_UI_AND_PLAYER] === */
   var Menu = function () {
     function Menu(listener) {
       var _this0 = this;

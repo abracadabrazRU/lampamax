@@ -27,8 +27,32 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.1.6';
+  var LAMPAMAX_VER = '3.2.0';
   function _lmxBoot() {
+  /* === [MOD:ENV_AND_RUNNER] === */
+  var LMX = window.LMX = window.LMX || {
+    ver: '3.2.0',
+    env: {
+      isTV: function () {
+        try { return !!(window.Lampa && Lampa.Platform && typeof Lampa.Platform.tv === 'function' && Lampa.Platform.tv()); } catch (e) { return false; }
+      },
+      isMobile: function () {
+        try { return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') && !LMX.env.isTV(); } catch (e) { return false; }
+      },
+      isPC: function () { return !LMX.env.isTV() && !LMX.env.isMobile(); },
+      deviceTag: function () { return LMX.env.isTV() ? 'TV' : (LMX.env.isMobile() ? 'MOBILE' : 'PC'); }
+    },
+    run: function (modName, fn) {
+      try {
+        return fn(LMX.env);
+      } catch (e) {
+        var msg = (e && (e.stack || e.message)) ? (e.stack || e.message) : String(e);
+        if (typeof window._lmxLog === 'function') window._lmxLog('MOD_ERR', '[' + modName + '|' + LMX.env.deviceTag() + '] ' + msg);
+        console.error('[LampaMax][' + modName + ']', e);
+      }
+    }
+  };
+
   if (window._lmxBootDone) return;
   window._lmxBootDone = true;
   try {
@@ -3573,7 +3597,7 @@
 
   } catch (modErr) { var _em = (modErr && (modErr.message || modErr.name)) || 'EmptyError'; var _es = (modErr && modErr.stack) || ''; if (typeof window._lmxLog === 'function') window._lmxLog('MOD_FAIL', 'LampaMax Collections: ' + _em + (_es ? '\n' + _es : '')); } }
 
-  /* === MODULE: IPTV === */
+  /* === [MOD:IPTV_ALL] === */
   if (suiteEnabled('iptv')) { try {
 (function () {
 'use strict';
@@ -10099,4 +10123,6 @@ Lampa.Component.add('iptv', Component);
     setTimeout(function () { clearInterval(_lmxWaitT); }, 15000);
   }
 
+})();
+  }
 })();

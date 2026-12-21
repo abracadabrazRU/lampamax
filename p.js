@@ -1644,7 +1644,7 @@
           var allDefaults = { suite_start_screen: 'main', suite_mod_iptv: true, suite_mod_ui: true, suite_mod_collections: true, suite_mod_proxy: true, suite_skip_intro: true, suite_autopilot: true, suite_auto_backup_logs: true, modern_ui_mode: 'lite', modern_ui_accent: 'ice', modern_ui_color_votes: true, modern_ui_color_buttons: true, modern_ui_player_clock: false, modern_ui_clock_pos: 'tr', modern_ui_hide_trailers: false, modern_ui_reload_btn: true, modern_ui_back_btn: 'auto', modern_ui_hide_dups: true, modern_ui_trailer_source: 'ask', podbor_v2_sort: 'new', podbor_v2_tmdb_movie: '2', podbor_v2_tmdb_tv: '2', podbor_v2_ru_movie: '2', podbor_v2_ru_tv: '2', podbor_v2_en_movie: '2', podbor_v2_en_tv: '2', podbor_v2_cartoons_movie: '2', podbor_v2_cartoons_tv: '2', podbor_v2_kr_tv: '2', podbor_v2_anime_movie: '0', podbor_v2_anime_tv: '0', iptv_card_design: 'adaptive_lite', iptv_category_ttl: '30', iptv_channel_sort: 'hd_alpha', iptv_only_hd: false, iptv_auto_groups: true, iptv_dedup_quality: true, iptv_default_quality: 'hd', iptv_hide_foreign: true, iptv_hide_orig_only: false, iptv_hide_retro: false, iptv_adult_subgroups: true, iptv_favorite_save: 'url', iptv_favorite_sort: 'add', iptv_sync_backup: true, iptv_use_db: 'indexdb', iptv_reg_seen: {}, iptv_hidden_channels: {}, iptv_channel_moves: {}, iptv_quality_pref: {}, iptv_hd_marks: [], iptv_pilot_book: { playlist: '', channel: -1, category: 'all' }, iptv_hidden_groups: ['Кино и Сериалы · Индия и Турция', 'Спорт · Прямые трансляции (Event / Live)', 'Региональные', 'Религиозные'], iptv_guide_url: '', iptv_guide_plurl: '', iptv_guide_offset: '0' };
           Object.keys(allDefaults).forEach(function (ik) { try { Lampa.Storage.set(ik, allDefaults[ik]); } catch (eSet) {} });
           localStorage.removeItem('suite_perf_mode'); localStorage.removeItem('suite_cache_mode'); localStorage.setItem('iptv_def_hidden_v5', '1');
-                    var defParams = { update: 'always', update_time: 0, loading: 'cub', _cub_try: 0 }, ids = {}, customList = JSON.parse(localStorage.getItem('iptv_playlist_custom') || '[]');
+                    var defParams = { update: 'always', update_time: 0, loading: 'lampa', _cub_try: 0 }, ids = {}, customList = JSON.parse(localStorage.getItem('iptv_playlist_custom') || '[]');
           if (Array.isArray(customList)) customList.forEach(function (pl) { if (pl && pl.id) ids[String(pl.id)] = 1; });
           try { var pb = JSON.parse(localStorage.getItem('iptv_pilot_book') || '{}'); if (pb && pb.playlist) ids[String(pb.playlist)] = 1; } catch (ePb) {}
           Object.keys(ids).forEach(function (pid) { localStorage.setItem('iptv_playlist_params_' + pid, JSON.stringify(defParams)); localStorage.setItem('iptv_sync_params_' + pid, JSON.stringify(defParams)); });
@@ -5531,7 +5531,7 @@
     if (typeof params !== 'object' || params === null || Array.isArray(params)) params = {};
     if (typeof params.update === 'undefined') params.update = 'always';
     if (typeof params.update_time === 'undefined') params.update_time = Date.now();
-    if (typeof params.loading === 'undefined') params.loading = 'cub';
+    if (typeof params.loading === 'undefined') params.loading = 'lampa';
     return params;
   }
 

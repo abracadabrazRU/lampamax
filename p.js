@@ -32,11 +32,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.2.9';
+  var LAMPAMAX_VER = '3.3.0';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.2.9',
+    ver: '3.3.0',
     env: {
       isTV: function () {
         try {
@@ -2877,7 +2877,16 @@
         title: 'Трейлеры — ' + (title || 'Видео'),
         size: 'medium',
         html: box,
-        onBack: function () { Lampa.Modal.close(); if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl); }
+        onBack: function () {
+          Lampa.Modal.close();
+          if (Lampa.Controller) {
+            Lampa.Controller.toggle(prevCtrl);
+            if (window.LMX && LMX.env && LMX.env.isTV()) {
+              var actEl = document.querySelector('.activity--active');
+              if (actEl) Lampa.Controller.collectionFocus(false, actEl);
+            }
+          }
+        }
       });
       if (Lampa.Controller) {
         Lampa.Controller.add('modal', {
@@ -3361,7 +3370,11 @@
         }
       });
       Lampa.Listener.follow('activity', function (ev) {
-        setTimeout(function () { colorizeVotes(); applyTweaks(); }, 150);
+        requestAnimationFrame(function () { colorizeVotes(); applyTweaks(); });
+        if (ev && ev.type === 'complite') {
+          var ldr = document.querySelector('.activity--active .activity__loader');
+          if (ldr) { ldr.style.display = 'none'; ldr.style.pointerEvents = 'none'; }
+        }
         if (ev && ev.type === 'start' && ev.component === 'full' && ev.object && ev.object.movie) {
           setTimeout(function () { bindTrailerBtn(document, ev.object.movie); }, 800);
         }

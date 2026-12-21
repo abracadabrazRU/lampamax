@@ -21,7 +21,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.7.0';
+  var LAMPAMAX_VER = '2.7.1';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -1522,11 +1522,7 @@
         component: 'lampa_suite_hub', param: { type: 'button' }, field: { name: s.title },
         onChange: function () {
           if (!suiteEnabled(s.key)) { if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Сначала включите этот модуль ниже и перезагрузите Lampa'); return; }
-          if (!window._lmxHubBackHooked && Lampa.Settings && Lampa.Settings.listener) {
-            window._lmxHubBackHooked = true;
-            Lampa.Settings.listener.follow('open', function (ev) { if (ev && ev.name === 'main' && window._lmxReturnToHub) { window._lmxReturnToHub = false; setTimeout(function () { Lampa.Settings.create('lampa_suite_hub'); }, 10); } });
-          }
-          window._lmxReturnToHub = true; Lampa.Settings.create(s.comp);
+          Lampa.Settings.create(s.comp);
         }
       });
     });
@@ -4597,7 +4593,7 @@
         onBack: function onBack() {
           var act = Lampa.Activity.active();
           if (act && act.component === 'iptv') { if (window._iptvActiveChannels && window._iptvActiveChannels.active) window._iptvActiveChannels.active.toggle(); else Lampa.Controller.toggle('iptv_menu'); }
-          else Lampa.Settings.create('iptv');
+          else { var stB = document.querySelector('.head__action.open--settings'); if (stB) Lampa.Utils.trigger(stB, 'hover:enter'); else if (Lampa.Settings) Lampa.Settings.main(); setTimeout(function () { var f = document.querySelector('.settings-folder[data-component="iptv"], .settings-param[data-component="iptv"]'); if (f) Lampa.Utils.trigger(f, 'hover:enter'); else if (Lampa.Settings) Lampa.Settings.create('iptv'); }, 90); }
         }
       });
     }
@@ -4773,7 +4769,7 @@
         onBack: function onBack() {
           var act = Lampa.Activity.active();
           if (act && act.component === 'iptv') { if (window._iptvActiveChannels && window._iptvActiveChannels.active) window._iptvActiveChannels.active.toggle(); else Lampa.Controller.toggle('iptv_menu'); }
-          else Lampa.Settings.create('iptv');
+          else { var stB = document.querySelector('.head__action.open--settings'); if (stB) Lampa.Utils.trigger(stB, 'hover:enter'); else if (Lampa.Settings) Lampa.Settings.main(); setTimeout(function () { var f = document.querySelector('.settings-folder[data-component="iptv"], .settings-param[data-component="iptv"]'); if (f) Lampa.Utils.trigger(f, 'hover:enter'); else if (Lampa.Settings) Lampa.Settings.create('iptv'); }, 90); }
         }
       });
     }
@@ -5133,7 +5129,7 @@
         onBack: function onBack() {
           var act = Lampa.Activity.active();
           if (act && act.component === 'iptv') { if (window._iptvActiveChannels && window._iptvActiveChannels.active) window._iptvActiveChannels.active.toggle(); else Lampa.Controller.toggle('iptv_menu'); }
-          else Lampa.Settings.create('iptv');
+          else { var stB = document.querySelector('.head__action.open--settings'); if (stB) Lampa.Utils.trigger(stB, 'hover:enter'); else if (Lampa.Settings) Lampa.Settings.main(); setTimeout(function () { var f = document.querySelector('.settings-folder[data-component="iptv"], .settings-param[data-component="iptv"]'); if (f) Lampa.Utils.trigger(f, 'hover:enter'); else if (Lampa.Settings) Lampa.Settings.create('iptv'); }, 90); }
         }
       });
     },

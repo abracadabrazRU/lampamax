@@ -21,7 +21,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.7.5';
+  var LAMPAMAX_VER = '2.7.7';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -83,6 +83,7 @@
     var prevVer = localStorage.getItem('lampamax_ver');
     if (prevVer !== LAMPAMAX_VER) {
       localStorage.setItem('lampamax_ver', LAMPAMAX_VER);
+      localStorage.removeItem('lampamax_diag_logs');
       localStorage.removeItem('tmdb_img_mirror');
       window._iptvWarmCache = null;
       for (var mi = sessionStorage.length - 1; mi >= 0; mi--) {
@@ -90,7 +91,7 @@
         if (mk && (mk.indexOf('podbor_c_') === 0 || mk.indexOf('iptv_') === 0)) sessionStorage.removeItem(mk);
       }
       setTimeout(function () {
-        if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Updated version cache cleared: ' + (prevVer || 'none') + ' -> ' + LAMPAMAX_VER);
+        if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Updated version cache and logs cleared: ' + (prevVer || 'none') + ' -> ' + LAMPAMAX_VER);
       }, 1500);
     }
   } catch (e) {}
@@ -642,7 +643,7 @@
       }, 2000);
     })();
 
-    var _lmxErrTags = ["ERR","PROMISE","CONSOLE_ERR","PLAYER","IPTV_ERR","EPG_ERR","UI_FAIL","CHANNEL_FAIL","FOLDER_FAIL","PROXY_FAIL","NAV_FAIL","EXT_FAIL","MEM_WARN","DOM_LEAK","FREEZE_WARN","NET_FAIL","NET_SLOW","CFG_WARN","MOD_FAIL","IMG_BROKEN","ROW_EMPTY","LAYOUT_WARN","BUFFER_WARN","STORAGE_FULL","DB_FAIL","CLICK_DEAD","FOCUS_LOST","FPS_DROP","FETCH_ERR","FETCH_FAIL","PROMISE_ERR","JANK_WARN","INPUT_LAG","BLACK_SCREEN","SEARCH_EMPTY","CARD_DEAD","BACK_STUCK","EXT_CONFLICT","AUDIO_FAIL","OVERLAP_WARN","RESUME_FAIL","FOCUS_HIDDEN","CRASH_RECOVERY","CUB_SYNC_FAIL","FUNC_SLOW","FLICKER_WARN","SCROLL_LAG","DOM_GHOST","ACTION_STALL","LAYOUT_SHIFT","OVERLAY_STUCK","FOCUS_DEAD"];
+    var _lmxErrTags = ["ERR","PROMISE","CONSOLE_ERR","PLAYER","IPTV_ERR","EPG_ERR","UI_FAIL","CHANNEL_FAIL","FOLDER_FAIL","PROXY_FAIL","NAV_FAIL","EXT_FAIL","MEM_WARN","DOM_LEAK","FREEZE_WARN","NET_FAIL","NET_SLOW","CFG_WARN","MOD_FAIL","IMG_BROKEN","ROW_EMPTY","LAYOUT_WARN","BUFFER_WARN","STORAGE_FULL","DB_FAIL","CLICK_DEAD","FOCUS_LOST","FPS_DROP","FETCH_ERR","FETCH_FAIL","PROMISE_ERR","JANK_WARN","INPUT_LAG","BLACK_SCREEN","SEARCH_EMPTY","CARD_DEAD","BACK_STUCK","EXT_CONFLICT","AUDIO_FAIL","OVERLAP_WARN","RESUME_FAIL","FOCUS_HIDDEN","CRASH_RECOVERY","CUB_SYNC_FAIL","FUNC_SLOW","FLICKER_WARN","SCROLL_LAG","DOM_GHOST","ACTION_STALL","LAYOUT_SHIFT","OVERLAY_STUCK","FOCUS_DEAD","LOADER_STUCK"];
     var _lmxErrRx = new RegExp("\\[(" + _lmxErrTags.join("|") + ")\\]");
     window._lmxErrTags = _lmxErrTags;
     window._lmxLog = addLog;
@@ -10005,24 +10006,34 @@ Lampa.Component.add('iptv', Component);
         var topBar = act ? act.querySelector('.iptv-content__menu, .full-start__buttons, .settings__head') : null;
         var y0 = topBar ? Math.round(topBar.getBoundingClientRect().top) : -1;
         var tgt = ev && ev.target;
+        if (ev && typeof ev.clientX === 'number' && ev.clientX > 0 && document.elementFromPoint) {
+          var hit = document.elementFromPoint(ev.clientX, ev.clientY);
+          if (hit && tgt && hit !== tgt && !hit.contains(tgt) && !tgt.contains(hit) && window._lmxLog) {
+            window._lmxLog('UI_FAIL', 'Tap intercepted by [' + (hit.className || hit.tagName).toString().split(' ')[0] + '] z=' + getComputedStyle(hit).zIndex + ' over [' + (tgt.className || tgt.tagName).toString().split(' ')[0] + ']');
+          }
+        }
+        var ldr = act ? act.querySelector('.activity__loader') : null;
+        if (ldr && getComputedStyle(ldr).display !== 'none' && ldr.getBoundingClientRect().width > 0 && tgt && tgt.closest('.selector') && window._lmxLog) {
+          window._lmxLog('LOADER_STUCK', 'User tapped selector under visible .activity__loader');
+        }
         var tappedEmpty = tgt && !tgt.closest('.settings__content, .selectbox__content, .modal__content, .keyboard, .simple-keyboard, .selector');
         var hadOverlay = document.body && (document.body.classList.contains('settings--open') || document.body.classList.contains('modal--open') || document.body.classList.contains('selectbox--open'));
         setTimeout(function () {
           if (document.hidden || !window._lmxLog) return;
           if (y0 >= 0 && topBar && document.body.contains(topBar)) {
             var r1 = topBar.getBoundingClientRect(), y1 = Math.round(r1.top);
-            if (y1 - y0 > 12) window._lmxLog('LAYOUT_SHIFT', 'Element shifted down (' + y0 + 'px -> ' + y1 + 'px) on ' + (topBar.className || '').split(' ')[0]);
+            if (y1 - y0 > 12) window._lmxLog('LAYOUT_SHIFT', 'Element shifted down (' + y0 + 'px -> ' + y1 + 'px) on ' + (topBar.className || '').split(' ')[0] + ' | topH=' + (act ? act.style.getPropertyValue('--iptv-top-h') : ''));
             if (r1.right > window.innerWidth + 4 || r1.bottom > window.innerHeight + 4) window._lmxLog('LAYOUT_SHIFT', 'Element pushed off-screen (' + Math.round(r1.right) + 'x' + Math.round(r1.bottom) + ')');
           }
           if (hadOverlay && tappedEmpty) {
-            var rem = [];
+            var rem = [], cName = (window.Lampa && Lampa.Controller && Lampa.Controller.enabled) ? Lampa.Controller.enabled().name : '?';
             ['settings--open', 'modal--open', 'selectbox--open'].forEach(function (cl) { if (document.body.classList.contains(cl)) rem.push(cl); });
-            var ghosts = document.querySelectorAll('.modal, .selectbox, .settings');
+            var ghosts = document.querySelectorAll('.modal, .selectbox, .settings, .overlay, .backdrop');
             for (var gi = 0; gi < ghosts.length; gi++) {
               var r = ghosts[gi].getBoundingClientRect();
-              if (r.width > 0 && r.height > 0 && getComputedStyle(ghosts[gi]).display !== 'none') rem.push(ghosts[gi].className.split(' ')[0]);
+              if (r.width > 0 && r.height > 0 && getComputedStyle(ghosts[gi]).display !== 'none') rem.push((ghosts[gi].className || '').toString().split(' ')[0] + '(z=' + getComputedStyle(ghosts[gi]).zIndex + ')');
             }
-            if (rem.length) window._lmxLog('OVERLAY_STUCK', 'Overlay/backdrop stuck after outside tap: ' + rem.join(', '));
+            if (rem.length) window._lmxLog('OVERLAY_STUCK', 'Overlay stuck after empty tap | ctrl=' + cName + ' | active=' + rem.join(', '));
           }
           if (window._lmxUtils && window._lmxUtils.isTV() && document.querySelector('.selector') && !document.querySelector('.focus')) {
             window._lmxLog('FOCUS_DEAD', 'No .focus element after interaction on ' + (document.body.className || 'main'));

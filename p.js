@@ -22,8 +22,17 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
+  var LAMPAMAX_VER = '2.0.4';
+  try {
+    var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
+    if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
+      window._lmxHotExec = true;
+      (new Function(_hc))();
+      return;
+    }
+    if (_hv === LAMPAMAX_VER) { localStorage.removeItem('lmx_hot_code'); localStorage.removeItem('lmx_hot_ver'); }
+  } catch (eHot) {}
   window.plugin_lampamax_ready = true;
-  var LAMPAMAX_VER = '1.9.6';
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
     if (/^(?:message:\s*)?script\s*error\.?(?:\s*(?:file|line|url|stack)\s*:[\s\S]*)?$/i.test(msg) && !(ev && ev.filename)) {
@@ -71,13 +80,19 @@
     }
   };
 
-    try {
-    if (localStorage.getItem('lampamax_ver') !== LAMPAMAX_VER) {
+  try {
+    var prevVer = localStorage.getItem('lampamax_ver');
+    if (prevVer !== LAMPAMAX_VER) {
       localStorage.setItem('lampamax_ver', LAMPAMAX_VER);
+      localStorage.removeItem('tmdb_img_mirror');
+      window._iptvWarmCache = null;
       for (var mi = sessionStorage.length - 1; mi >= 0; mi--) {
         var mk = sessionStorage.key(mi);
-        if (mk && (mk.indexOf('podbor_c_') === 0 || mk === 'iptv_bad_logos')) sessionStorage.removeItem(mk);
+        if (mk && (mk.indexOf('podbor_c_') === 0 || mk.indexOf('iptv_') === 0)) sessionStorage.removeItem(mk);
       }
+      setTimeout(function () {
+        if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Updated version cache cleared: ' + (prevVer || 'none') + ' -> ' + LAMPAMAX_VER);
+      }, 1500);
     }
   } catch (e) {}
 
@@ -1614,6 +1629,11 @@
       param: { type: 'button' },
       field: { name: '🧹 Очистить логи диагностики', description: 'Удаляет накопленные записи об ошибках со всех устройств' },
       onChange: function () { if (typeof window._lmxClearLogs === 'function') window._lmxClearLogs(); }
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'lampa_suite_hub', param: { type: 'button' },
+      field: { name: '🚀 Проверить обновление LampaMax (v' + LAMPAMAX_VER + ')', description: 'Загрузить свежую версию с GitHub в обход кэша' },
+      onChange: function () { if (typeof window._lmxCheckGithubUpdate === 'function') window._lmxCheckGithubUpdate(true); }
     });
     Lampa.SettingsApi.addParam({
       component: 'lampa_suite_hub',
@@ -9680,8 +9700,36 @@ Lampa.Component.add('iptv', Component);
     }
   }
   setTimeout(installPlayerFallbackHelper, 1500);
-  
-  if (window.appready) startSmartPreloader();
+  window._lmxCheckGithubUpdate = function (manual) {
+    try {
+      if (!manual && (document.hidden || document.querySelector('.player'))) return;
+      var lastTry = parseInt(sessionStorage.getItem('lmx_upd_try_ts') || '0', 10);
+      if (!manual && Date.now() - lastTry < 300000) return;
+      if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show('Проверка обновлений LampaMax...');
+      var u = 'https://' + ['raw','github','usercontent'].join('').replace('rawgithub','raw.github') + '.com/abracadabrazRU/lampamax/main/p.js?t=' + Date.now();
+      var req = new XMLHttpRequest();
+      req.open('GET', u, true);
+      req.timeout = 8000;
+      req.onload = function () {
+        if (req.status !== 200 || !req.responseText) { if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show('Не удалось связаться с GitHub'); return; }
+        var txt = req.responseText;
+        var m = txt.slice(0, 2500).match(/LAMPAMAX_VER\s*=\s*['"]([0-9.]+)['"]/);
+        if (m && m[1] && m[1] !== LAMPAMAX_VER && txt.indexOf('plugin_lampamax_ready') !== -1) {
+          sessionStorage.setItem('lmx_upd_try_ts', String(Date.now()));
+          try { localStorage.setItem('lmx_hot_code', txt); localStorage.setItem('lmx_hot_ver', m[1]); } catch (eS) {}
+          if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Hot-update cached: ' + LAMPAMAX_VER + ' -> ' + m[1]);
+          if (window.Lampa && Lampa.Noty) Lampa.Noty.show('🚀 Обновление LampaMax v' + m[1] + ' загружено — перезапуск...');
+          setTimeout(function () { location.reload(); }, 1100);
+        } else if (manual && window.Lampa && Lampa.Noty) {
+          Lampa.Noty.show('✅ Установлена актуальная версия v' + LAMPAMAX_VER);
+        }
+      };
+      req.onerror = function () { if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show('Ошибка сети при проверке GitHub'); };
+      req.send();
+    } catch (e) {}
+  };
+  setTimeout(function () { window._lmxCheckGithubUpdate(false); }, 9000);
+    if (window.appready) startSmartPreloader();
   else if (Lampa.Listener && typeof Lampa.Listener.follow === 'function') Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') startSmartPreloader(); });
   else startSmartPreloader();
 

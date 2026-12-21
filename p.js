@@ -10054,8 +10054,6 @@ Lampa.Component.add('iptv', Component);
         }, 350);
       };
       document.addEventListener('click', runUiProbe, true);
-      document.addEventListener('keyup', function (e) { if (e && (e.keyCode === 13 || e.keyCode === 27 || e.keyCode === 8)) runUiProbe(e); }, true);
-    }
   })();
 
 })();

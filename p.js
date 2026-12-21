@@ -9309,7 +9309,7 @@ Lampa.Component.add('iptv', Component);
   }
 
 
-  } catch (modErr) { var _em = (modErr && (modErr.message || modErr.name)) || 'EmptyError'; var _es = (modErr && modErr.stack) || ''; if (typeof window._lmxLog === 'function') window._lmxLog('MOD_FAIL', 'LampaMax IPTV: ' + _em + (_es ? '\n' + _es : '')); } }
+  } catch (modErr) { var _em = (modErr && (modErr.message || modErr.name)) || 'EmptyError'; var _es = (modErr && modErr.stack) || ''; if (typeof window._lmxLog === 'function') window._lmxLog('MOD_FAIL', 'LampaMax IPTV: ' + _em + (_es ? '\n' + _es : '')); }
 
   function trackVisit(comp, url, title) {
     if (!comp || comp === 'main') return;

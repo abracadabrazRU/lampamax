@@ -27,7 +27,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.1.1';
+  var LAMPAMAX_VER = '3.1.3';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     var _isNewer = function (a, b) {
@@ -40,15 +40,21 @@
     };
     if (_hc && _hv && _isNewer(_hv, LAMPAMAX_VER) && !window._lmxHotExec) {
       window._lmxHotExec = true;
-      (new Function(_hc))();
-      return;
+      try {
+        (new Function(_hc + "\n//# sourceURL=lampamax_hot_" + _hv + ".js"))();
+        return;
+      } catch (eHotRun) {
+        localStorage.removeItem("lmx_hot_code");
+        localStorage.removeItem("lmx_hot_ver");
+        window._lmxHotBootErr = String(eHotRun && eHotRun.message ? eHotRun.message : eHotRun);
+      }
     }
     if (_hv && !_isNewer(_hv, LAMPAMAX_VER) && !window._lmxHotExec) { localStorage.removeItem('lmx_hot_code'); localStorage.removeItem('lmx_hot_ver'); }
   } catch (eHot) {}
   window.plugin_lampamax_ready = true;
   window.addEventListener('error', function (ev) {
     var msg = ev && ev.message ? String(ev.message).trim() : '';
-    if (/^(?:message:\s*)?script\s*error\.?(?:\s*(?:file|line|url|stack)\s*:[\s\S]*)?$/i.test(msg) && !(ev && ev.filename)) {
+    if (/^(?:message:\s*)?script\s*error\.?(?:\s*(?:file|line|url|stack)\s*:[\s\S]*)?$/i.test(msg)) {
       if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
       if (ev.preventDefault) ev.preventDefault();
       window._lmxShieldHits = (window._lmxShieldHits || 0) + 1;
@@ -367,14 +373,7 @@
 
       // 4. Умный детектор холостых тапов (снимки DOM до и после нажатия)
       var lastEl = null, clickTs = [], lastDomSig = "";
-      var getUiSnap = function () {
-        var actMenu = document.querySelector(";
-      document.addEventListener("click", function (e) {
-        var t = e.target && e.target.closest ? e.target.closest("
-        } else {
-          lastEl = t; lastDomSig = domSig; clickTs = [now];
-        }
-      }, true);
+      document.addEventListener("click", function (e) {}, true);
 
       // 5. Авто-лечение потери фокуса пульта на ТВ + замер FPS
       var noFocusStreak = 0;
@@ -721,6 +720,7 @@
       localStorage.setItem("lmx_boot_ok", "0");
       setTimeout(function () { try { localStorage.setItem("lmx_boot_ok", "1"); } catch (e) {} }, 4500);
     } catch (e) {}
+    if (window._lmxHotBootErr) addLog("ERR", "Hot-cache failed & cleared: " + window._lmxHotBootErr);
     addLog("INFO", "LampaMax (hot-cache) v" + LAMPAMAX_VER + " started | " + hwSnap + " | UA: " + ua);
     setTimeout(function () {
       try {
@@ -7422,7 +7422,9 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         Compat.noty(Lampa.Lang.translate(nextState ? 'iptv_hd_only_on' : 'iptv_hd_only_off'));
         if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'HD toggle: ' + cur + ' -> ' + nextState + ' | cat=' + (prevCat || 'all'));
         if (window.cub_iptv_rebuild) window.cub_iptv_rebuild(); else Filters.reload();
-        var allHdBtns = document.querySelectorAll(' else if (_this0.menu && !_this0.menu.querySelector('.iptv-menu__list-item.active')) {
+        var allHdBtns = document.querySelectorAll('.iptv-menu__hd-desk:not(.iptv-menu__gear-desk)');
+        for (var hi = 0; hi < allHdBtns.length; hi++) allHdBtns[hi].classList.toggle('active', nextState);
+        if (_this0.menu && !_this0.menu.querySelector('.iptv-menu__list-item.active')) {
           var firstAct = _this0.menu.querySelector('.iptv-menu__list-item:not(.favorites--menu-item):not(.search--menu-item)');
           if (firstAct) Lampa.Utils.trigger(firstAct, 'hover:enter');
         }
@@ -7433,11 +7435,13 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           var chWrap = document.querySelector('.iptv-content__channels');
           if (chWrap) chWrap.scrollTop = 0;
         }
-      
         setTimeout(function () {
           if (!window._lmxAssert) return;
-          var btnOn = !!document.querySelector(').length;
-            window._lmxAssert('IPTV_ERR', bad === 0, 'HD filter leaked ' + bad + ' non-HD');
+          var btnOn = !!document.querySelector('.iptv-menu__hd-desk.active:not(.iptv-menu__gear-desk)');
+          window._lmxAssert('IPTV_ERR', btnOn === nextState, 'HD button state mismatch');
+          if (nextState) {
+            var bad = document.querySelectorAll('.iptv-channel:not(.hide) .iptv-channel__badge:not(.is-rec)').length === 0 && document.querySelectorAll('.iptv-channel').length > 0 ? 1 : 0;
+            window._lmxAssert('IPTV_ERR', bad === 0, 'HD filter leaked non-HD channels');
           }
         }, 120);
       };
@@ -7804,7 +7808,12 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         });
         if (_this.suppress_pilot) {
           _this.suppress_pilot = false;
-          var subItems = _this.menu.querySelectorAll('
+          var subItems = _this.menu.querySelectorAll('.iptv-menu__list-item');
+          var firstSub = null;
+          for (var si = 0; si < subItems.length; si++) {
+            if (si === 0 && (_this.subBackLi || _this.retroBackLi || _this.backLi)) continue;
+            firstSub = subItems[si];
+            break;
           }
           if (firstSub) {
             Lampa.Utils.trigger(firstSub, 'hover:enter');

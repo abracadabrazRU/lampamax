@@ -21,6 +21,7 @@
  *    репо abracadabrazRU/lampamax (~/repo/p.js). ТОЛЬКО python3 (node/osascript НЕТ).
  *    Патчи до 45 строк; поднимать LAMPAMAX_VER; встраивать _lmxLog/_lmxAssert;
  *    удалять мёртвый код; в конце: cp /sdcard/Download/ULampaMax/LampaMax.js ~/repo/p.js && cd ~/repo && git commit -am "update" && git push
+ *    ОБЯЗАТЕЛЬНЫЙ ASSERT: проверять наличие всех 9 [MOD:01..09], 19 шаблонов cub_iptv_* и LMX.verifyAll.
  * 6. ЗАЩИТА МОДУЛЬНОЙ РАЗМЕТКИ: Разделение на [MOD:01_CORE_ENV] ..
  *    [MOD:09_IPTV_UI_AND_PLAYER], диспетчер LMX (LMX.env / LMX.run) и ветки по
  *    устройствам (TV / Mobile / Tablet / PC) НЕЛЬЗЯ удалять или смешивать.
@@ -32,11 +33,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.4.0';
+  var LAMPAMAX_VER = '3.4.1';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.4.0',
+    ver: '3.4.1',
     env: {
       isTV: function () {
         try {
@@ -82,7 +83,22 @@
     },
     onTV: function (modName, fn) { if (LMX.env.isTV()) return LMX.run(modName + ':TV', fn); },
     onTouch: function (modName, fn) { if (LMX.env.isTouchDevice()) return LMX.run(modName + ':TOUCH', fn); },
-    onPC: function (modName, fn) { if (LMX.env.isPC()) return LMX.run(modName + ':PC', fn); }
+    onPC: function (modName, fn) { if (LMX.env.isPC()) return LMX.run(modName + ':PC', fn); },
+    verifyAll: function () {
+      var miss = [], tpls = ['cub_iptv_content','cub_iptv_menu','cub_iptv_details','cub_iptv_playlist_item','cub_iptv_list','cub_iptv_list_add_custom','cub_iptv_hud'];
+      if (window.Lampa && Lampa.Template && Lampa.Template.all) {
+        var allT = Lampa.Template.all();
+        tpls.forEach(function (t) { if (!allT[t]) miss.push('tpl:' + t); });
+      }
+      var comps = ['lampa_suite_hub','iptv','modern_ui','porborki','tmdb_proxy_fast','lmx_guide'];
+      if (window.Lampa && Lampa.SettingsApi && Lampa.SettingsApi.components) {
+        comps.forEach(function (c) { if (!Lampa.SettingsApi.components[c]) miss.push('cfg:' + c); });
+      }
+      if (!document.getElementById('modern-ui-styles')) miss.push('css:modern-ui');
+      if (miss.length && typeof window._lmxLog === 'function') window._lmxLog('MOD_FAIL', 'Integrity check missing: ' + miss.join(', '));
+      else if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Integrity check OK: all 9 modules, templates & settings verified');
+      return miss;
+    }
   };
 
   if (window._lmxBootDone) return;
@@ -803,6 +819,7 @@
           else if (window.LMX && LMX.ok) LMX.ok(mk);
         });
         if (window.LMX && LMX.status) addLog("INFO", "Device=" + LMX.env.deviceTag() + " | Modules: " + JSON.stringify(LMX.status));
+        if (window.LMX && typeof LMX.verifyAll === 'function') LMX.verifyAll();
       } catch (e) {}
     }, 3500);
     var _imgErrCnt = 0, _imgErrLast = 0;

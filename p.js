@@ -1,28 +1,13 @@
 /* ============================================================================
- * LAMPAMAX AI DEV-SPEC (ОБЯЗАТЕЛЬНО К ВЫПОЛНЕНИЮ В ЛЮБОМ НОВОМ ДИАЛОГЕ):
- * 1. AUTO-DETECT & TELEMETRY: При добавлении ЛЮБОЙ новой функции, кнопки,
- *    фильтра или изменении бизнес-логики ОБЯЗАТЕЛЬНО встраивать датчик
- *    самопроверки через window._lmxLog(lvl, msg).
- * 2. ЧТО ПРОВЕРЯТЬ:
- *    - Реальное сохранение настроек в localStorage (учитывать devLocalKeys).
- *    - Фактическую отрисовку новых UI-элементов в DOM (чтобы не было 0px/скрытия).
- *    - Пустые результаты, таймауты и сбои в новой логике.
- * 3. ОБЛАКО И ФИЛЬТР: Любой новый тег ошибки обязательно добавлять в errRx
- *    (в _lmxPushCloudLogs, _lmxViewLogsByDevice и авто-уведомление при старте).
- * 4. ИНСТРУМЕНТЫ ЯДРА: Использовать готовый window._lmxAssert(tag, condition, msg)
- *    для проверки условий и регистрировать новые теги в массиве _lmxErrTags.
- * 5. ВЕРСИЯ: При каждом изменении кода поднимать LAMPAMAX_VER.
- * 6. FROZEN EPG: Блок [FROZEN_GUIDE_START]..[FROZEN_GUIDE_END] взят из
- *    оригинала. ЗАПРЕЩЕНО менять его парсер или добавлять прокси.
- * 7. АВТО-ПРОВЕРКА СИНТАКСИСА (macOS): Любой Python-скрипт изменения файла
- *    ОБЯЗАН завершаться проверкой через osascript -l JavaScript (new Function).
+ * LAMPAMAX AI DEV-SPEC: https://raw.githubusercontent.com/abracadabrazRU/lampamax/main/prompt.txt
+ * (Обязательно прочитать перед работой; рентген-аудит запускать СТРОГО по «ххх»)
  * ============================================================================ */
 (function () {
   'use strict';
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.4.9';
+  var LAMPAMAX_VER = '2.5.2';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {

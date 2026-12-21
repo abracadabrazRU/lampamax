@@ -27,7 +27,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.9.10';
+  var LAMPAMAX_VER = '2.9.11';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     var _isNewer = function (a, b) {
@@ -914,7 +914,7 @@
       try {
         Object.keys(localStorage).sort().forEach(function (k) {
           if (/^(suite_|modern_ui_|podbor_|iptv_|tmdb_img_|lmx_|lampamax_)/.test(k) && k.indexOf("playlist_custom") < 0 && k.indexOf("sync_playlist") < 0 && k !== "lampamax_diag_logs") {
-            snap.push(k + " = " + String(localStorage.getItem(k)).slice(0, 300));
+            snap.push(k + " = " + String(localStorage.getItem(k)).slice(0, 1200));
           }
         });
       } catch (e) {}
@@ -3196,14 +3196,11 @@
     if (list && !list.querySelector('.mui-plugins-menu-btn')) {
       var btn = $('<li class="menu__item selector mui-plugins-menu-btn"><div class="menu__ico"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div><div class="menu__text">' + (getField('language', 'ru') === 'ru' ? 'Плагины' : 'Plugins') + '</div></li>');
       btn.on('hover:enter', function () {
-        var stB = document.querySelector('.head__action.open--settings');
-        if (stB) Lampa.Utils.trigger(stB, 'hover:enter');
-        else if (Lampa.Settings) Lampa.Settings.main();
+        if (Lampa.Settings && typeof Lampa.Settings.main === 'function') Lampa.Settings.main();
+        if (Lampa.Controller && typeof Lampa.Controller.toggle === 'function') Lampa.Controller.toggle('settings');
         setTimeout(function () {
-          var f = document.querySelector('.settings-folder[data-component="modern_ui_plugins"], .settings-param[data-component="modern_ui_plugins"]');
-          if (f) Lampa.Utils.trigger(f, 'hover:enter');
-          else if (Lampa.Settings) Lampa.Settings.create('modern_ui_plugins');
-        }, 90);
+          if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('modern_ui_plugins');
+        }, 80);
       });
       $(list).append(btn);
     }
@@ -9684,7 +9681,10 @@ Lampa.Component.add('iptv', Component);
   setTimeout(installPlayerFallbackHelper, 1500);
   window._lmxCheckGithubUpdate = function (manual) {
     try {
+      if (window._lmxUpdInFlight) return;
       if (!manual && (document.hidden || document.querySelector('.player'))) return;
+      window._lmxUpdInFlight = true;
+      setTimeout(function () { window._lmxUpdInFlight = false; }, 9500);
       var lastTry = parseInt(sessionStorage.getItem('lmx_upd_try_ts') || '0', 10);
       if (!manual && Date.now() - lastTry < 300000) return;
       if (manual && window.Lampa && Lampa.Noty) Lampa.Noty.show('Проверка обновлений LampaMax...');

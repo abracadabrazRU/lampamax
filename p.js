@@ -21,7 +21,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '2.7.1';
+  var LAMPAMAX_VER = '2.7.2';
   try {
     var _hc = localStorage.getItem('lmx_hot_code'), _hv = localStorage.getItem('lmx_hot_ver');
     if (_hc && _hv && _hv !== LAMPAMAX_VER && !window._lmxHotExec) {
@@ -7411,88 +7411,10 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           }
         }, 120);
       };
-      this._openGearModal = window._lmxOpenGearLive = function (chList) {
-        window._lmxGearOpenedTs = Date.now();
-        var prevCtrl = (Lampa.Controller && Lampa.Controller.enabled) ? Lampa.Controller.enabled().name : 'iptv_menu';
-        var hidG = HiddenGroups.list().length, hidC = Object.keys(HiddenChannels.list()).length, movC = Object.keys(Moves.all()).length;
-        var gUrl = (Lampa.Storage.get('iptv_guide_url', '') || Lampa.Storage.get('iptv_guide_plurl', '') || '').trim();
-        var sItems = [
-          { title: '📂 ' + Lampa.Lang.translate('iptv_cats_title'), subtitle: hidG ? ('Скрыто категорий: ' + hidG) : 'Все категории открыты', act: 'cats' },
-          { title: '👁️ ' + Lampa.Lang.translate('iptv_hidden_title'), subtitle: hidC ? ('Скрыто каналов: ' + hidC) : 'Нет скрытых каналов', act: 'hch' },
-          { title: '🔀 ' + Lampa.Lang.translate('iptv_moves_list'), subtitle: movC ? ('Перемещено каналов: ' + movC) : 'Автоматическая сортировка', act: 'moves' },
-          { title: '🔄 Обновить плейлист с сервера', subtitle: 'Сбросить кэш и загрузить свежий список', act: 'reload' },
-          { title: '📅 Обновить телегид (EPG)', subtitle: gUrl ? (window.LMXGuide && LMXGuide.status ? LMXGuide.status : 'Загрузить программу передач') : 'Ссылка XMLTV не задана', act: 'epg' },
-          { title: '📋 Выбрать или добавить плейлист', subtitle: 'Переключиться на другой список каналов', act: 'playlists' },
-          { title: '⚙️ Все настройки IPTV', subtitle: 'Дизайн карточек, сортировка, качество', act: 'settings' },
-          { title: '🐞 Отправить отчёт о сбое в Telegram', subtitle: 'Снимок экрана, шаги и лог ошибок разработчику', act: 'bugreport' }
-        ];
-        Lampa.Select.show({
-          title: 'Управление IPTV',
-          items: sItems,
-          onSelect: function (it) {
-            if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Gear select: ' + it.act);
-            if (it.act === 'cats') HiddenGroups.showManager();
-            else if (it.act === 'hch') HiddenChannels.showSelect();
-            else if (it.act === 'moves') Moves.showSelect(window.cub_iptv_raw_channels || chList);
-            else if (it.act === 'reload') {
-              if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl);
-              window._iptvWarmCache = null; window._iptvLogosBgRunning = false; window._iptvForceReload = true;
-              _logoCache = { ok: {}, bad: {}, count: 0 }; try { sessionStorage.removeItem('iptv_bad_logos'); } catch (le) {}
-              var pid = Pilot.notebook('playlist');
-              if (pid) { try { localStorage.removeItem('iptv_sync_playlist_' + pid); } catch (se) {} DB.deleteData('playlist', pid)["finally"](function () { Filters.reload(); }); }
-              else Filters.reload();
-              Compat.noty('Принудительное обновление плейлиста...');
-            } else if (it.act === 'epg') {
-              if (!gUrl || gUrl === 'https://iptvx.one') {
-                window._lmxReturnToHub = false; window._lmxCloseSettingsOnBack = true;
-                Lampa.Settings.create('lmx_guide');
-                Compat.noty('Укажите прямую ссылку на .xml или .xml.gz телегид');
-              } else {
-                if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl);
-                if (window.LMXGuide) { Compat.noty('Загрузка телегида...'); LMXGuide.update(true); }
-              }
-            } else if (it.act === 'playlists') {
-              if (Lampa.Controller) Lampa.Controller.toggle('content');
-              var act = Lampa.Activity.active();
-              if (act && act.activity && act.activity.component && typeof act.activity.component.playlist === 'function') act.activity.component.playlist();
-            } else if (it.act === 'settings') {
-              window._lmxReturnToHub = false;
-              setTimeout(function () {
-                try {
-                  if (Lampa.Settings && typeof Lampa.Settings.create === 'function') Lampa.Settings.create('iptv');
-                } catch (e) {
-                  if (typeof window._lmxLog === 'function') window._lmxLog('ERR', 'Gear settings err: ' + e);
-                }
-                setTimeout(function () {
-                  var stBox = document.querySelector('.settings__content');
-                  var isVis = !!(stBox && stBox.getBoundingClientRect().width > 0);
-                  if (!isVis) {
-                    document.body.classList.remove('settings--open');
-                    if (Lampa.Settings && typeof Lampa.Settings.main === 'function') {
-                      Lampa.Settings.main();
-                      setTimeout(function () { Lampa.Settings.create('iptv'); }, 80);
-                    }
-                  }
-                  setTimeout(function () {
-                    var okOpen = !!(document.querySelector('.settings__content') && document.querySelector('.settings__content').getBoundingClientRect().width > 0);
-                    if (window._lmxAssert) window._lmxAssert('UI_FAIL', okOpen, 'Gear IPTV settings content not visible');
-                  }, 250);
-                }, 140);
-              }, 160);
-            } else if (it.act === 'bugreport') {
-              var enC = Lampa.Controller && Lampa.Controller.enabled ? Lampa.Controller.enabled().name : '?';
-              if (typeof window._lmxLog === 'function') window._lmxLog('UI_FAIL', 'Manual bugreport | body=' + document.body.className + ' | ctrl=' + enC + ' | trail=' + (window._lmxGetTrail ? window._lmxGetTrail().join(' -> ') : ''));
-              if (typeof window._lmxSendLogsToTg === 'function') window._lmxSendLogsToTg(false);
-              if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl);
-            }
-          },
-          onBack: function () { if (Lampa.Controller) Lampa.Controller.toggle(prevCtrl); }
-        });
-      };
       var headEl = this.html.find('.iptv-menu__head');
       if (headEl && !headEl.querySelector('.iptv-menu__hd-desk')) {
         var hdDesk = document.createElement('div'); hdDesk.addClass('iptv-menu__hd-desk selector' + (Compat.field('iptv_only_hd', false) ? ' active' : '')); hdDesk.text('HD'); hdDesk.on('hover:enter', function () { applyHdLive(hdDesk, true); }); headEl.append(hdDesk);
-        var gearDesk = document.createElement('div'); gearDesk.addClass('iptv-menu__hd-desk iptv-menu__gear-desk selector'); gearDesk.text('⚙️'); gearDesk.on('hover:enter', function () { window._lmxReturnToHub = false; var stB = document.querySelector('.head__action.open--settings'); if (stB) Lampa.Utils.trigger(stB, 'hover:enter'); else if (Lampa.Settings) Lampa.Settings.main(); setTimeout(function () { var f = document.querySelector('.settings-folder[data-component="iptv"], .settings-param[data-component="iptv"]'); if (f) Lampa.Utils.trigger(f, 'hover:enter'); else if (Lampa.Settings) Lampa.Settings.create('iptv'); }, 90); }); headEl.append(gearDesk);
+        var gearDesk = document.createElement('div'); gearDesk.addClass('iptv-menu__hd-desk iptv-menu__gear-desk selector'); gearDesk.text('⚙️'); gearDesk.on('hover:enter', function () { var stB = document.querySelector('.head__action.open--settings'); if (stB) Lampa.Utils.trigger(stB, 'hover:enter'); else if (Lampa.Settings) Lampa.Settings.main(); setTimeout(function () { var f = document.querySelector('.settings-folder[data-component="iptv"], .settings-param[data-component="iptv"]'); if (f) Lampa.Utils.trigger(f, 'hover:enter'); else if (Lampa.Settings) Lampa.Settings.create('iptv'); }, 90); }); headEl.append(gearDesk);
       }this.html.find('.iptv-menu__search').on('hover:enter', function () {
         if (_this0._search_item) { _this0.subView = ''; _this0.retroView = false; _this0.adultView = false; Search.find(_this0._current_channels, _this0._search_item.update); }
       });
@@ -9905,8 +9827,7 @@ Lampa.Component.add('iptv', Component);
       var stDom = document.querySelector('.settings');
       var stIsShown = !!(stDom && stDom.style.display !== 'none' && getComputedStyle(stDom).display !== 'none' && stDom.getBoundingClientRect().width > 0);
       if (b.classList.contains('settings--open') || stIsShown) {
-        window._lmxReturnToHub = false;
-        b.classList.remove('settings--open');
+                b.classList.remove('settings--open');
         if (stDom) {  }
         try {
           if (Lampa.Settings && typeof Lampa.Settings.close === 'function') Lampa.Settings.close();
@@ -10074,8 +9995,7 @@ Lampa.Component.add('iptv', Component);
         if (txt === 'HD') {
           if (typeof window._lmxApplyHdLive === 'function') window._lmxApplyHdLive(btn, false);
         } else if (txt.indexOf('⚙') >= 0) {
-          window._lmxReturnToHub = false;
-          var stBtn = document.querySelector('.head__action.open--settings');
+                    var stBtn = document.querySelector('.head__action.open--settings');
           if (stBtn) Lampa.Utils.trigger(stBtn, 'hover:enter');
           else if (Lampa.Settings && typeof Lampa.Settings.main === 'function') Lampa.Settings.main();
           setTimeout(function () {

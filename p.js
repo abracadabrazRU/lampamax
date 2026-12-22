@@ -34,11 +34,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.0.6';
+  var LAMPAMAX_VER = '4.0.7';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.0.6',
+    ver: '4.0.7',
     env: {
       isTV: function () {
         try {
@@ -6918,7 +6918,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           var logoBox = document.createElement("div"); logoBox.addClass("iptv-channel__logo-box");
           var info = document.createElement("div"); info.addClass("iptv-channel__info");
           var titleRow = document.createElement("div"); titleRow.addClass("iptv-channel__title-row");
-          var cleanChName = Utils.clear(element.name).replace(/\s+(?:4k|uhd|fhd|hd|sd)(?=$|\s|\()/gi, '').trim();
+          var cleanChName = Utils.clear(element.name).replace(/\s+(?:4k|uhd|fhd|hd|sd|orig)(?=$|\s|\()/gi, '').trim();
           var text = document.createElement("div"); text.addClass("iptv-channel__name"); text.text(cleanChName || Utils.clear(element.name)); titleRow.append(text);
           var q = element._dedup_quality || "", hd = Utils.isHD(element.name);
           if (q === "uhd" || q === "fhd" || q === "hd" || hd || Filters.isHD(element)) {
@@ -8669,17 +8669,13 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
       this.html.find('.iptv-content__menu').append(this.menu.render());
       var chWrap = this.html.find('.iptv-content__channels');
       chWrap.append(this.icons.render());
-      var topBtn = document.createElement('div');
-      topBtn.addClass('iptv-scroll-top');
-      topBtn.text('↑');
-      topBtn.on('click', function () { if (chWrap) { try { chWrap.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { chWrap.scrollTop = 0; } } });
-      this.html.append(topBtn);
+
       var _rafTick = false;
       var onChScrollRaf = function () {
         _rafTick = false;
         window._lmxIsScrolling = Date.now();
         if (!window.iptv_mobile || !chWrap) return;
-        if (topBtn) topBtn.classList.toggle('visible', chWrap.scrollTop > 420);
+        
         if (_this.icons && _this.icons.icons && (_this.icons.position + 1) * 25 < _this.icons.icons.length) {
           if (chWrap.scrollTop + chWrap.clientHeight >= chWrap.scrollHeight - 250) { _this.icons.position++; _this.icons.next(); }
         }
@@ -10427,7 +10423,7 @@ Lampa.Component.add('iptv', Component);
     }, { capture: true, passive: true });
     document.addEventListener('touchstart', function (e) {
       if (!document.body || (window._lmxUtils && window._lmxUtils.isTV())) return;
-      var modalSel = e.target && e.target.closest ? e.target.closest('.modal .selector, .pincode__item, .keyboard__key') : null;
+      var modalSel = e.target && e.target.closest ? e.target.closest('.modal .selector, .keyboard__key') : null;
       if (modalSel) {
         var box = modalSel.closest('.modal, .keyboard') || document;
         var prevF = box.querySelectorAll('.focus');
@@ -10548,7 +10544,7 @@ Lampa.Component.add('iptv', Component);
     css.textContent += 'body.mui-tv .iptv-channel,body.mui-desktop .iptv-channel{contain:layout style paint}body.mui-tv .card,body.mui-mobile .card,body.mui-tablet .card,body.mui-desktop .card{contain:layout style}';
     css.textContent += '@media screen and (max-width:960px) and (orientation:portrait){body.iptv-design-adaptive_pro .iptv-mobile .iptv-channel__name,body.iptv-design-adaptive_lite .iptv-mobile .iptv-channel__name{display:block !important;-webkit-line-clamp:1 !important;-webkit-box-orient:unset !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;padding:0 0.25em !important;box-sizing:border-box !important}}@media screen and (max-width:1400px) and (orientation:landscape){.iptv-mobile .iptv-content__details{padding-right:max(0.8em,env(safe-area-inset-right,0px)) !important}.iptv-mobile .iptv-details__play{font-size:0.78em !important;max-width:100% !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;opacity:0.85 !important}}';
     css.textContent += '.iptv-menu__list{overflow-x:hidden !important;padding:0.2em 0 !important}.iptv-menu__list-item{border:1px solid transparent !important;box-sizing:border-box !important;width:100% !important}.iptv-menu__list-item.search--menu-item{border:1px solid rgba(56,189,248,0.32) !important}.iptv-menu__list-item.active{border-color:var(--mui-accent,#38bdf8) !important;box-shadow:inset 3px 0 0 var(--mui-accent,#38bdf8) !important}body.iptv-design-adaptive_pro .iptv-channel,body.iptv-design-adaptive_lite .iptv-channel{height:6.1em !important}body.iptv-design-adaptive_pro .iptv-channel__body,body.iptv-design-adaptive_lite .iptv-channel__body{flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;padding:0.55em 0.45em 0.25em 0.45em !important;box-sizing:border-box !important}body.iptv-design-adaptive_pro .iptv-channel__logo-box,body.iptv-design-adaptive_lite .iptv-channel__logo-box{margin:0 auto 0.28em auto !important;width:2.45em !important;height:2.45em !important}body.iptv-design-adaptive_pro .iptv-channel__info,body.iptv-design-adaptive_lite .iptv-channel__info{width:100% !important;align-items:center !important;text-align:center !important}body.iptv-design-adaptive_pro .iptv-channel__title-row,body.iptv-design-adaptive_lite .iptv-channel__title-row{width:100% !important;justify-content:center !important;padding:0 0.25em !important;box-sizing:border-box !important}body.iptv-design-adaptive_pro .iptv-channel__name,body.iptv-design-adaptive_lite .iptv-channel__name{display:block !important;-webkit-line-clamp:1 !important;-webkit-box-orient:unset !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;width:100% !important;text-align:center !important}body.iptv-design-adaptive_pro .iptv-channel__now{width:100% !important;text-align:center !important;padding:0 0.35em !important;box-sizing:border-box !important}body.iptv-design-adaptive_pro .iptv-mobile .iptv-channel__progress.visible{display:block !important}body.iptv-design-adaptive_lite .iptv-channel__progress{display:none !important}body.iptv-design-adaptive_pro .iptv-channel.focus .iptv-channel__badge{background:var(--mui-accent,#38bdf8) !important;color:#07090e !important;border-color:var(--mui-accent,#38bdf8) !important}body.iptv-design-adaptive_pro .iptv-channel.focus .iptv-channel__badge.is-rec{background:#e11d48 !important;color:#fff !important;border-color:#e11d48 !important}';
-    css.textContent += 'body.mui-night-dim.mui-mode-pro{background-color:#04060a !important}body.mui-night-dim .background::after{background:rgba(4,6,10,0.92) !important}body.mui-night-dim .head,body.mui-night-dim .menu{opacity:0.92}';
+    css.textContent += 'body.mui-night-dim.mui-mode-pro{background-color:#04060a !important}body.mui-night-dim .background::after{background:rgba(4,6,10,0.92) !important}body.mui-night-dim .head,body.mui-night-dim .menu{opacity:0.92}.iptv-scroll-top{display:none !important}@media screen and (max-width:960px) and (orientation:portrait){.iptv-mobile .iptv-content__menu{display:flex !important;width:100% !important}.iptv-mobile .iptv-menu__list-item{width:auto !important;flex:0 0 auto !important;padding:0.42em 0.75em !important;font-size:0.98em !important}}@media screen and (max-width:1400px) and (orientation:landscape){.iptv-mobile .iptv-content__details{padding-top:2.8em !important}.iptv-mobile .iptv-details{padding-top:0.2em !important}.iptv-mobile .iptv-details__play{font-size:0.76em !important;line-height:1.25 !important;white-space:normal !important;overflow:visible !important}}.pincode__item.focus{background:rgba(255,255,255,0.16) !important;color:#fff !important}.pincode__item:active{background:#fff !important;color:#000 !important}';
     if (document.head) document.head.appendChild(css);
     if (!window._lmxUniversalUiGuard) {
       window._lmxUniversalUiGuard = true;

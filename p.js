@@ -34,11 +34,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.0.8';
+  var LAMPAMAX_VER = '4.0.9';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.0.8',
+    ver: '4.0.9',
     env: {
       isTV: function () {
         try {
@@ -2032,6 +2032,140 @@
 })();
 
   } catch (modErr) { var _em = (modErr && (modErr.message || modErr.name)) || 'EmptyError'; var _es = (modErr && modErr.stack) || ''; if (typeof window._lmxLog === 'function') window._lmxLog('MOD_FAIL', 'LampaMax Proxy: ' + _em + (_es ? '\n' + _es : '')); } }
+
+
+/* === LMX SMART EXTERNAL PLAYER QUALITY GUARD v4.0.9 === */
+(function () {
+  if (window.__lmxExtGuardInstalled) return;
+  window.__lmxExtGuardInstalled = true;
+
+  var sessionCap = 4; // 4: 4K, 3: FHD, 2: HD, 1: SD
+  var channelPenalty = {};
+  var quickExitStreak = 0;
+  var lastLaunch = null;
+
+  function detectRank(item) {
+    var txt = ((item && (item.title || item.name || item.quality || '')) + ' ' + (item && item.url || '')).toLowerCase();
+    if (/4k|2160|uhd|hevc|h265/.test(txt)) return 4;
+    if (/1080|fhd|fullhd|hd\+/.test(txt)) return 3;
+    if (/720|\bhd\b/.test(txt)) return 2;
+    return 1;
+  }
+
+  function isNetWeakFor4K() {
+    try {
+      var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (c) {
+        if (c.saveData) return true;
+        if (c.effectiveType && /^(slow-2g|2g|3g)$/.test(c.effectiveType)) return true;
+        if (typeof c.downlink === 'number' && c.downlink > 0 && c.downlink < 12) return true;
+        if (typeof c.rtt === 'number' && c.rtt > 250) return true;
+      }
+      if (typeof LMX !== 'undefined' && typeof LMX.isSlowNet === 'function' && LMX.isSlowNet()) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function autopilotActive() {
+    try {
+      if (window.Lampa && Lampa.Storage) {
+        var v = Lampa.Storage.get('iptv_autopilot', null);
+        if (v === false || v === 'false' || v === 0) return false;
+      }
+    } catch (e) {}
+    return true;
+  }
+
+  function pickLighterDuplicate(item, maxRank) {
+    if (!item || !Array.isArray(item.playlist) || item.playlist.length < 2) return item;
+    var best = null;
+    var bestRank = -1;
+    for (var i = 0; i < item.playlist.length; i++) {
+      var cand = item.playlist[i];
+      if (!cand || !cand.url) continue;
+      var r = detectRank(cand);
+      if (r <= maxRank && r > bestRank) {
+        best = cand;
+        bestRank = r;
+      }
+    }
+    if (!best) {
+      for (var j = 0; j < item.playlist.length; j++) {
+        var c2 = item.playlist[j];
+        if (!c2 || !c2.url) continue;
+        var r2 = detectRank(c2);
+        if (bestRank === -1 || r2 < bestRank) {
+          best = c2;
+          bestRank = r2;
+        }
+      }
+    }
+    if (best && best.url && best.url !== item.url) {
+      item.url = best.url;
+      if (best.title) item.title = best.title;
+    }
+    return item;
+  }
+
+  function onReturnToApp() {
+    if (!lastLaunch || !autopilotActive()) return;
+    var elapsed = Date.now() - lastLaunch.ts;
+    var key = lastLaunch.key;
+    var launchedRank = lastLaunch.rank;
+    lastLaunch = null;
+
+    if (elapsed > 1500 && elapsed < 18000) {
+      quickExitStreak++;
+      var nextLimit = Math.max(1, launchedRank - 1);
+      channelPenalty[key] = Math.min(channelPenalty[key] || 4, nextLimit);
+      if (quickExitStreak >= 2 && sessionCap > 1) {
+        sessionCap = Math.max(1, sessionCap - 1);
+      }
+      try {
+        if (window.Lampa && Lampa.Noty) {
+          var labels = { 4: '4K', 3: 'FHD', 2: 'HD', 1: 'SD' };
+          Lampa.Noty.show('Автопилот: качество снижено до ' + (labels[channelPenalty[key]] || 'SD'));
+        }
+      } catch (e) {}
+    } else if (elapsed >= 25000) {
+      quickExitStreak = 0;
+    }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) onReturnToApp();
+  });
+  window.addEventListener('focus', onReturnToApp);
+
+  function wrapPlayer() {
+    if (!window.Lampa || !Lampa.Player || typeof Lampa.Player.play !== 'function' || Lampa.Player.play.__lmxGuarded) return;
+    var origPlay = Lampa.Player.play;
+    Lampa.Player.play = function (item) {
+      try {
+        if (item && autopilotActive()) {
+          var key = String(item.channel_id || item.id || item.title || item.name || '').trim().toLowerCase();
+          var allowed = sessionCap;
+          if (isNetWeakFor4K() && allowed > 3) allowed = 3;
+          if (key && channelPenalty[key] && channelPenalty[key] < allowed) allowed = channelPenalty[key];
+
+          var curRank = detectRank(item);
+          if (curRank > allowed) {
+            item = pickLighterDuplicate(item, allowed);
+            curRank = detectRank(item);
+          }
+          if (key) {
+            lastLaunch = { key: key, ts: Date.now(), rank: curRank };
+          }
+        }
+      } catch (e) {}
+      return origPlay.apply(this, arguments);
+    };
+    Lampa.Player.play.__lmxGuarded = true;
+  }
+
+  wrapPlayer();
+  setInterval(wrapPlayer, 1500);
+})();
 
     /* === [FROZEN_GUIDE_START] ORIGINAL IPTV GUIDE (DO NOT MODIFY) === */
   if (suiteEnabled('iptv')) { try {

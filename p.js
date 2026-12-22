@@ -34,7 +34,7 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.6.6';
+  var LAMPAMAX_VER = '4.6.7';
   function _lmxInstallApiCache() {
     if (window._lmxApiCacheInstalled) return;
     var src = window.Lampa && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb;
@@ -42,12 +42,17 @@
     if (src._lmxCached) { window._lmxApiCacheInstalled = true; return; }
     src._lmxCached = true; window._lmxApiCacheInstalled = true;
     var TTL = 600000, STALE = 1800000, mem = {}, infl = {};
-    function ck(u) { var h = 5381, i = u.length; while (i--) h = (h * 33) ^ u.charCodeAt(i); return 'lmx_apic_' + (h >>> 0).toString(36); }
-    function raw(k) { try { return sessionStorage.getItem(k); } catch (e) { return mem[k] || null; } }
+    function ck(u) { var h = 5381, i = u.length; while (i--) h = (h * 33) ^ u.charCodeAt(i); return 'lmx_apic_467_' + (h >>> 0).toString(36); }
+    function raw(k) { try { return localStorage.getItem(k); } catch (e) { return mem[k] || null; } }
     function save(k, v) {
-      try { sessionStorage.setItem(k, v); } catch (e) {
-        mem[k] = v;
-        try { for (var i = sessionStorage.length - 1, n = 0; i >= 0 && n < 15; i--) { var kk = sessionStorage.key(i); if (kk && kk.indexOf('lmx_apic_') === 0) { sessionStorage.removeItem(kk); n++; } } } catch (e2) {}
+      mem[k] = v;
+      try { localStorage.setItem(k, v); } catch (e) {
+        try { var ks = [], i;
+          for (i = 0; i < localStorage.length; i++) { var kk = localStorage.key(i);
+            if (kk && kk.indexOf('lmx_apic_467_') === 0) ks.push(kk); }
+          for (i = 0; i < ks.length && i < 20; i++) localStorage.removeItem(ks[i]);
+          localStorage.setItem(k, v);
+        } catch (e2) {}
       }
     }
     function warm(res) {
@@ -75,13 +80,21 @@
         })();
       } catch (eW) {}
     }
+    function _lmxRevalidate(k, params) {
+      if (infl[k] || (window._lmxRevBusy || 0) >= 4) return;
+      window._lmxRevBusy = (window._lmxRevBusy || 0) + 1;
+      origGet.call(src, params, function (d) {
+        window._lmxRevBusy = Math.max(0, (window._lmxRevBusy || 1) - 1);
+        if (d && (Array.isArray(d) || Array.isArray(d.results))) { save(k, JSON.stringify({ ts: Date.now(), d: d })); warm(d); }
+      }, function () { window._lmxRevBusy = Math.max(0, (window._lmxRevBusy || 1) - 1); });
+    }
     var origGet = src.get;
     src.get = function (params, ok, fail) {
       var u = String((params && params.url) || params || '');
       if (!u || /account|auth|token|search/.test(u) || typeof ok !== 'function') return origGet.apply(src, arguments);
       var k = ck(u), fresh = null, stale = null;
       try { var o = JSON.parse(raw(k) || 'null'); if (o && o.d) { var age = Date.now() - o.ts; if (age < TTL) fresh = o.d; else if (age < STALE) stale = o.d; } } catch (e) {}
-      if (fresh) { setTimeout(function () { try { ok(fresh); } catch (eC) {} }, 0); return; }
+      var srv = fresh || stale; if (srv) { setTimeout(function () { try { ok(srv); } catch (eC) {} }, 0); if (!fresh) _lmxRevalidate(k, params); return; }
       var pend = infl[k] || (infl[k] = []);
       pend.push([ok, fail]);
       if (pend.length > 1) return;
@@ -99,7 +112,7 @@
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.6.6',
+    ver: '4.6.7',
     env: {
       isTV: function () {
         try {
@@ -234,6 +247,7 @@
       localStorage.setItem('lmx_auto_clean_ts', String(Date.now()));
       localStorage.removeItem('tmdb_img_mirror');
       try { sessionStorage.removeItem('iptv_bad_logos'); } catch (eB) {}
+      try { for (var _ci = localStorage.length - 1; _ci >= 0; _ci--) { var _ck = localStorage.key(_ci); if (_ck && _ck.indexOf('lmx_apic_') === 0 && _ck.indexOf('_467_') < 0) localStorage.removeItem(_ck); } } catch (eL) {}
     }
   } catch (eM) {}
   LMX.syncAttrs(); LMX.bindSmartNet(); window.addEventListener('resize', LMX.syncAttrs); _lmxInstallApiCache(); window.addEventListener('online', function () { LMX.deadHosts = {}; if (typeof EPG !== 'undefined' && EPG.init) EPG.init(); if (typeof window._lmxCheckGithubUpdate === 'function') setTimeout(function () { window._lmxCheckGithubUpdate(false); }, 2500); });

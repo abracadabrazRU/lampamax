@@ -34,11 +34,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.4.7';
+  var LAMPAMAX_VER = '4.4.9';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.4.7',
+    ver: '4.4.9',
     env: {
       isTV: function () {
         try {
@@ -912,12 +912,7 @@
       if (window.Lampa && Lampa.Listener && !window._lmxActClean) {
         window._lmxActClean = true;
         Lampa.Listener.follow('activity', function (e) {
-          if (e.type === 'destroy') {
-            try {
-              var imgs = document.querySelectorAll('img[data-src]');
-              for (var i = 0; i < imgs.length; i++) { if (!document.body.contains(imgs[i])) imgs[i].src = ''; }
-            } catch (err) {}
-          }
+          if (e.type === 'destroy') { /* keep decoded poster cache */ }
         });
       }
     }, 2000);
@@ -1679,7 +1674,7 @@
           document.body.classList.remove('iptv-design-adaptive_pro', 'iptv-design-adaptive_lite');
           document.body.classList.add('iptv-design-' + iptvDesign);
         }
-        window._iptvWarmCache = null; window._iptvLogosBgRunning = false; if (typeof _logoCache !== 'undefined') _logoCache = { ok: {}, bad: {}, count: 0 }; window._podborPosterUrls = []; window._podborPosterSeen = {}; if (typeof window._podborClearRam === 'function') window._podborClearRam(); try { for (var pi = sessionStorage.length - 1; pi >= 0; pi--) { var pk = sessionStorage.key(pi); if (pk && pk.indexOf('podbor_c_') === 0) sessionStorage.removeItem(pk); } } catch (eP) {}
+        window._iptvWarmCache = null; window._iptvLogosBgRunning = false; if (typeof _logoCache !== 'undefined') _logoCache = { ok: {}, bad: {}, count: 0 }; window._podborPosterUrls = []; window._podborPosterSeen = {}; window._lmxImgKeep = []; if (typeof window._podborClearRam === 'function') window._podborClearRam(); try { for (var pi = sessionStorage.length - 1; pi >= 0; pi--) { var pk = sessionStorage.key(pi); if (pk && pk.indexOf('podbor_c_') === 0) sessionStorage.removeItem(pk); } } catch (eP) {}
         if (window.LampaMax && typeof LampaMax.applyPerf === 'function') LampaMax.applyPerf(val);
         var msg = isMax ? 'Максимальный режим (Премиум + Полный кэш)' : 'Лёгкий режим (для слабых ТВ)';
         if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(msg);
@@ -1719,7 +1714,7 @@
     Lampa.SettingsApi.addParam({
       component: 'lampa_suite_hub', param: { type: 'button' }, field: { name: 'Сбросить статистику и кэш LampaMax' },
       onChange: function () {
-        window._iptvWarmCache = null; window._iptvLogosBgRunning = false; window._lmxBulkEpgLoaded = false; window._lmxEpgMem = {}; if (typeof window._lmxClearIptvMem === 'function') window._lmxClearIptvMem(); window._podborPosterUrls = []; window._podborPosterSeen = {}; if (typeof window._podborClearRam === 'function') window._podborClearRam(); if (typeof window._lmxClearIndexedDB === 'function') window._lmxClearIndexedDB();
+        window._iptvWarmCache = null; window._iptvLogosBgRunning = false; window._lmxBulkEpgLoaded = false; window._lmxEpgMem = {}; if (typeof window._lmxClearIptvMem === 'function') window._lmxClearIptvMem(); window._podborPosterUrls = []; window._podborPosterSeen = {}; window._lmxImgKeep = []; if (typeof window._podborClearRam === 'function') window._podborClearRam(); if (typeof window._lmxClearIndexedDB === 'function') window._lmxClearIndexedDB();
         try { localStorage.removeItem('lampamax_visit_stats'); localStorage.removeItem('lmx_ap_memory_v1'); if (window.__lmxAp410 && window.__lmxAp410.state) { var _as = window.__lmxAp410.state; _as.cap = 4; _as.streak = 0; _as.mbps = null; _as.lastProbe = 0; } for (var i = sessionStorage.length - 1; i >= 0; i--) { var k = sessionStorage.key(i); if (k && (k.indexOf('podbor_c_') === 0 || k.indexOf('iptv_') === 0)) sessionStorage.removeItem(k); } } catch (e) {}
         if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Статистика и кэш LampaMax очищены');
       }
@@ -3437,31 +3432,7 @@ window.__lmxAp410 = (function () {
       }, 250);
     });
     if (Lampa.Listener && typeof Lampa.Listener.follow === 'function') {
-      Lampa.Listener.follow('activity', function (ev) { if (ev && ev.type === 'start' && ev.component === 'full') {
-          var upHd = function (root) {
-            if (!root || !root.querySelectorAll) return;
-            var hit = 0;
-            root.querySelectorAll('.full-start__poster img,.full-start-new__poster img').forEach(function (im) {
-              if (im.src && /\/t\/p\/w(?!780)\d+\//.test(im.src)) { im.src = im.src.replace(/\/t\/p\/w\d+\//, '/t/p/w780/'); hit++; }
-            });
-            root.querySelectorAll('.full-start__background img,.full-start-new__background img,.background img').forEach(function (im) {
-              if (im.src && /\/t\/p\/w\d+\//.test(im.src)) { im.src = im.src.replace(/\/t\/p\/w\d+\//, '/t/p/original/'); hit++; }
-            });
-            if (hit && window._lmxAssert) window._lmxAssert('IMG_BROKEN', hit > 0, 'Full HD art upgraded: ' + hit);
-          };
-          setTimeout(function () {
-            var act = document.querySelector('.activity--active');
-            if (!act) return;
-            upHd(act); upHd(document.body);
-            if (window._muiFullObs) { try { window._muiFullObs.disconnect(); } catch (e) {} }
-            window._muiFullObs = new MutationObserver(function () { upHd(act); upHd(document.querySelector('.background')); });
-            window._muiFullObs.observe(act, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
-            var bgEl = document.querySelector('.background');
-            if (bgEl) window._muiFullObs.observe(bgEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
-            setTimeout(function () { if (window._muiFullObs) { try { window._muiFullObs.disconnect(); } catch (e) {} window._muiFullObs = null; } }, 8000);
-          }, 120);
-        }
-        requestAnimationFrame(function () { colorizeVotes(); applyTweaks(); });
+      Lampa.Listener.follow('activity', function (ev) { requestAnimationFrame(function () { colorizeVotes(); applyTweaks(); });
         if (ev && ev.type === 'complite') {
           var ldr = document.querySelector('.activity--active .activity__loader');
           if (ldr) { ldr.style.display = 'none'; ldr.style.pointerEvents = 'none'; }
@@ -9810,9 +9781,11 @@ Lampa.Component.add('iptv', Component);
         var pList = (window._podborPosterUrls || []).slice(0, pMax);
         var pi = 0;
         var nextPoster = function () {
-          if (pi >= pList.length) { window._podborPosterUrls = []; window._podborPosterSeen = {}; return; }
+          if (pi >= pList.length) { window._podborPosterUrls = []; window._podborPosterSeen = {}; window._lmxImgKeep = []; return; }
           if (document.hidden || (document.body && (document.body.classList.contains('player--open') || document.body.classList.contains('keyboard--open') || document.body.classList.contains('search--open')))) { setTimeout(nextPoster, 3000); return; }
+          window._lmxImgKeep = window._lmxImgKeep || [];
           var im = new Image(); im.decoding = 'async';
+          if (window._lmxImgKeep.length < 120) window._lmxImgKeep.push(im);
           im.onload = im.onerror = function () { setTimeout(nextPoster, pmP === 'max' ? 30 : 160); };
           im.src = pList[pi++];
         };
@@ -10444,7 +10417,7 @@ Lampa.Component.add('iptv', Component);
     css.textContent += '.iptv-menu__list{overflow-x:hidden !important;padding:0.2em 0 !important}.iptv-menu__list-item{border:1px solid transparent !important;box-sizing:border-box !important;width:100% !important}.iptv-menu__list-item.search--menu-item{border:1px solid rgba(56,189,248,0.32) !important}.iptv-menu__list-item.active{border-color:var(--mui-accent,#38bdf8) !important;box-shadow:inset 3px 0 0 var(--mui-accent,#38bdf8) !important}body.iptv-design-adaptive_pro .iptv-channel,body.iptv-design-adaptive_lite .iptv-channel{height:6.1em !important}body.iptv-design-adaptive_pro .iptv-channel__body,body.iptv-design-adaptive_lite .iptv-channel__body{flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;padding:0.65em 0.45em 0.25em 0.45em !important;box-sizing:border-box !important}body.iptv-design-adaptive_pro .iptv-channel__logo-box,body.iptv-design-adaptive_lite .iptv-channel__logo-box{margin:0 auto 0.28em auto !important;width:2.45em !important;height:2.45em !important}body.iptv-design-adaptive_pro .iptv-channel__info,body.iptv-design-adaptive_lite .iptv-channel__info{width:100% !important;align-items:center !important;text-align:center !important}body.iptv-design-adaptive_pro .iptv-channel__title-row,body.iptv-design-adaptive_lite .iptv-channel__title-row{width:100% !important;justify-content:center !important;padding:0 0.25em !important;box-sizing:border-box !important}body.iptv-design-adaptive_pro .iptv-channel__name,body.iptv-design-adaptive_lite .iptv-channel__name{display:block !important;-webkit-line-clamp:1 !important;-webkit-box-orient:unset !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;width:100% !important;text-align:center !important}body.iptv-design-adaptive_pro .iptv-channel__now{width:100% !important;text-align:center !important;padding:0 0.35em !important;box-sizing:border-box !important}body.iptv-design-adaptive_pro .iptv-mobile .iptv-channel__progress.visible{display:block !important}body.iptv-design-adaptive_lite .iptv-channel__progress{display:none !important}body.iptv-design-adaptive_pro .iptv-channel.focus .iptv-channel__badge{background:var(--mui-accent,#38bdf8) !important;color:#07090e !important;border-color:var(--mui-accent,#38bdf8) !important}body.iptv-design-adaptive_pro .iptv-channel.focus .iptv-channel__badge.is-rec{background:#e11d48 !important;color:#fff !important;border-color:#e11d48 !important}';
     css.textContent += '@media screen and (max-width:960px) and (orientation:portrait){.iptv-mobile .iptv-content__menu{display:flex !important;width:100% !important}.iptv-mobile .iptv-menu__list-item{width:auto !important;flex:0 0 auto !important;padding:0.42em 0.75em !important;font-size:0.98em !important}}@media screen and (max-width:1400px) and (orientation:landscape){.iptv-mobile .iptv-content__details{padding-top:2.8em !important}.iptv-mobile .iptv-details{padding-top:0.2em !important}.iptv-mobile .iptv-details__play{font-size:0.76em !important;line-height:1.25 !important;white-space:normal !important;overflow:visible !important}}.pincode__item.focus{background:rgba(255,255,255,0.16) !important;color:#fff !important}.pincode__item:active{background:#fff !important;color:#000 !important}@media screen and (max-width:1400px) and (orientation:landscape){.iptv-mobile .iptv-channel__logo-box{height:2.15em !important;min-height:2.15em !important;max-height:2.15em !important;width:2.35em !important;padding:0.12em !important;display:flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important;overflow:hidden !important;box-sizing:border-box !important}.iptv-mobile .iptv-channel__brand{font-size:0.38em !important;line-height:1 !important;margin-bottom:0.1em !important}.iptv-mobile .iptv-channel__simb{font-size:0.78em !important;line-height:1 !important}.iptv-mobile .iptv-channel__simb.is-3char{font-size:0.66em !important}}';
     css.textContent += '.iptv-channel__badge{border-radius:999px !important;padding:0.15em 0.56em !important;font-size:0.62em !important;font-weight:700 !important;letter-spacing:0.03em !important;background:rgba(255,255,255,0.09) !important;color:var(--mui-accent,#56ccf2) !important;border:1px solid rgba(255,255,255,0.08) !important;box-shadow:none !important}.iptv-channel__badge.is-4k{background:rgba(251,191,36,0.13) !important;color:#fcd34d !important;border-color:rgba(251,191,36,0.18) !important}.iptv-channel__badge.is-fhd{background:rgba(129,140,248,0.14) !important;color:#c7d2fe !important;border-color:rgba(129,140,248,0.2) !important}.iptv-channel__badge.is-rec{background:rgba(251,113,133,0.13) !important;color:#fda4af !important;border-color:rgba(251,113,133,0.2) !important;font-size:0.56em !important;padding:0.15em 0.5em !important}body.iptv-design-adaptive_pro .iptv-channel__badge,body.iptv-design-adaptive_lite .iptv-channel__badge{padding:0.14em 0.5em !important;font-size:0.54em !important}body.iptv-design-adaptive_lite .iptv-channel{border-radius:0.95em !important}body.iptv-design-adaptive_lite .iptv-channel__logo-box{border-radius:0.7em !important}.iptv-details__play .lb,.iptv-program.focus .iptv-program__time::after,.iptv-mobile .iptv-content__details::after{border-radius:999px !important}.iptv-menu__list-item,.settings-param,.selectbox-item,.simple-button{border-radius:0.85em !important}body.mui-accent-night .iptv-menu__list-item.focus,body.mui-accent-night .iptv-channel.focus,body.mui-accent-night .settings-param.focus,body.mui-accent-night .selectbox-item.focus{background:#cbd5e1 !important;color:#0f172a !important}body.mui-accent-night .iptv-channel__logo-box img{filter:brightness(.88) !important}body.mui-accent-day .iptv-channel__now{opacity:.86 !important}.card__view,.card__img,.full-start__button,.full-start-new__button,.noty{border-radius:.9em !important}.card__vote,.card__quality,.card__type{border-radius:999px !important;padding:0 .55em !important}';
-    if (window._lmxAssert) window._lmxAssert('CFG_WARN', !!window._muiApplyThemeNow, 'Soft UI v4.4.7');
+    if (window._lmxAssert) window._lmxAssert('CFG_WARN', !!window._muiApplyThemeNow, 'Soft UI v4.4.9');
     css.textContent+='@media screen and (max-width:1400px) and (orientation:landscape){body.iptv-design-adaptive_pro .iptv-mobile .iptv-channel{height:6.35em !important}body.iptv-design-adaptive_pro .iptv-mobile .iptv-channel__body{padding:0.28em 0.45em 0.55em 0.45em !important;justify-content:flex-start !important}body.iptv-design-adaptive_pro .iptv-mobile .iptv-channel__logo-box{width:1.85em !important;height:1.85em !important;min-height:1.85em !important;max-height:1.85em !important;margin-bottom:0.18em !important}body.iptv-design-adaptive_pro .iptv-mobile .iptv-channel__name{line-height:1.15 !important}body.iptv-design-adaptive_pro .iptv-mobile .iptv-channel__now{margin-top:0.15em !important;padding:0 0.45em !important;line-height:1.25 !important;height:1.25em !important;overflow:visible !important}}';
 if (document.head) document.head.appendChild(css);
     if (!window._lmxUniversalUiGuard) {

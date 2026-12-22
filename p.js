@@ -34,11 +34,72 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.6.5';
+  var LAMPAMAX_VER = '4.6.6';
+  function _lmxInstallApiCache() {
+    if (window._lmxApiCacheInstalled) return;
+    var src = window.Lampa && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb;
+    if (!src || typeof src.get !== 'function') { setTimeout(_lmxInstallApiCache, 800); return; }
+    if (src._lmxCached) { window._lmxApiCacheInstalled = true; return; }
+    src._lmxCached = true; window._lmxApiCacheInstalled = true;
+    var TTL = 600000, STALE = 1800000, mem = {}, infl = {};
+    function ck(u) { var h = 5381, i = u.length; while (i--) h = (h * 33) ^ u.charCodeAt(i); return 'lmx_apic_' + (h >>> 0).toString(36); }
+    function raw(k) { try { return sessionStorage.getItem(k); } catch (e) { return mem[k] || null; } }
+    function save(k, v) {
+      try { sessionStorage.setItem(k, v); } catch (e) {
+        mem[k] = v;
+        try { for (var i = sessionStorage.length - 1, n = 0; i >= 0 && n < 15; i--) { var kk = sessionStorage.key(i); if (kk && kk.indexOf('lmx_apic_') === 0) { sessionStorage.removeItem(kk); n++; } } } catch (e2) {}
+      }
+    }
+    function warm(res) {
+      try {
+        if (document.hidden || !window.Lampa || typeof Lampa.Api.img !== 'function') return;
+        var arr = res && Array.isArray(res.results) ? res.results : (Array.isArray(res) ? res : []);
+        if (!arr.length) return;
+        window._lmxWarmSeen = window._lmxWarmSeen || {};
+        var list = [], i, c;
+        for (i = 0; i < arr.length; i++) {
+          c = arr[i] || {};
+          if (c.poster_path || c.profile_path || c.logo_path) list.push(Lampa.Api.img(c.poster_path || c.profile_path || c.logo_path, 'w342'));
+          if (c.backdrop_path) list.push(Lampa.Api.img(c.backdrop_path, 'w780'));
+          if (list.length >= 12) break;
+        }
+        var n = 0;
+        (function next() {
+          if (n >= list.length) return;
+          var u = list[n++];
+          if (window._lmxWarmSeen[u]) { setTimeout(next, 30); return; }
+          window._lmxWarmSeen[u] = 1;
+          var im = new Image(); im.onload = im.onerror = function () {};
+          im.src = u;
+          setTimeout(next, 120);
+        })();
+      } catch (eW) {}
+    }
+    var origGet = src.get;
+    src.get = function (params, ok, fail) {
+      var u = String((params && params.url) || params || '');
+      if (!u || /account|auth|token|search/.test(u) || typeof ok !== 'function') return origGet.apply(src, arguments);
+      var k = ck(u), fresh = null, stale = null;
+      try { var o = JSON.parse(raw(k) || 'null'); if (o && o.d) { var age = Date.now() - o.ts; if (age < TTL) fresh = o.d; else if (age < STALE) stale = o.d; } } catch (e) {}
+      if (fresh) { setTimeout(function () { try { ok(fresh); } catch (eC) {} }, 0); return; }
+      var pend = infl[k] || (infl[k] = []);
+      pend.push([ok, fail]);
+      if (pend.length > 1) return;
+      origGet.call(src, params, function (d) {
+        var q = infl[k] || []; infl[k] = null;
+        if (d && (Array.isArray(d) || Array.isArray(d.results))) { save(k, JSON.stringify({ ts: Date.now(), d: d })); warm(d); }
+        q.forEach(function (pr) { try { if (pr[0]) pr[0](d); } catch (eC) {} });
+      }, function (er) {
+        var q = infl[k] || []; infl[k] = null;
+        if (stale) { q.forEach(function (pr) { try { if (pr[0]) pr[0](stale); } catch (eC) {} }); if (typeof window._lmxLog === 'function') window._lmxLog('NET_CACHED', 'Stale served: ' + u.slice(0, 80)); return; }
+        q.forEach(function (pr) { try { if (pr[1]) pr[1](er); } catch (eC) {} });
+      });
+    };
+  }
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.6.5',
+    ver: '4.6.6',
     env: {
       isTV: function () {
         try {
@@ -175,7 +236,7 @@
       try { sessionStorage.removeItem('iptv_bad_logos'); } catch (eB) {}
     }
   } catch (eM) {}
-  LMX.syncAttrs(); LMX.bindSmartNet(); window.addEventListener('resize', LMX.syncAttrs); window.addEventListener('online', function () { LMX.deadHosts = {}; if (typeof EPG !== 'undefined' && EPG.init) EPG.init(); if (typeof window._lmxCheckGithubUpdate === 'function') setTimeout(function () { window._lmxCheckGithubUpdate(false); }, 2500); });
+  LMX.syncAttrs(); LMX.bindSmartNet(); window.addEventListener('resize', LMX.syncAttrs); _lmxInstallApiCache(); window.addEventListener('online', function () { LMX.deadHosts = {}; if (typeof EPG !== 'undefined' && EPG.init) EPG.init(); if (typeof window._lmxCheckGithubUpdate === 'function') setTimeout(function () { window._lmxCheckGithubUpdate(false); }, 2500); });
   if (window._lmxBootDone) return;
   window._lmxBootDone = true;
   try {
@@ -1857,7 +1918,7 @@
         mirrors.forEach(function (m) {
           var im = new Image();
           im.onload = function () {
-            if (!settled && im.naturalWidth > 0) {
+            if (!settled && im.naturalWidth > 0 && !Storage.get('tmdb_img_mirror', '')) {
               settled = true;
               stat[m].banned = false; stat[m].errors = [];
               Storage.set('tmdb_img_mirror', m); addPreconnect(m);
@@ -1894,8 +1955,8 @@
             var now = Date.now();
             var s = stat[mirror];
             s.errors.push(now);
-            s.errors = s.errors.filter(function (t) { return now - t < 10000; });
-            if (s.errors.length >= 2) {
+            s.errors = s.errors.filter(function (t) { return now - t < 45000; });
+            if (s.errors.length >= 3) {
               Storage.set('tmdb_img_mirror', '');
               s.banned = true;
               s.banTime = now;

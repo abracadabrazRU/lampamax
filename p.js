@@ -34,11 +34,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.0.0';
+  var LAMPAMAX_VER = '4.0.1';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.0.0',
+    ver: '4.0.1',
     env: {
       isTV: function () {
         try {
@@ -3674,7 +3674,7 @@
                 try {
                     for (var i = sessionStorage.length - 1; i >= 0; i--) {
                         var k = sessionStorage.key(i);
-                        if (k && k.indexOf("podbor_c_") === 0) sessionStorage.removeItem(k); } Object.keys(localStorage).forEach(function (lk) { if (lk.indexOf("podbor_p_") === 0) localStorage.removeItem(lk); }); try {
+                        if (k && k.indexOf("podbor_c_") === 0) sessionStorage.removeItem(k); } Object.keys(localStorage).forEach(function (lk) { if (lk.indexOf("podbor_p_") === 0) localStorage.removeItem(lk); });
                     }
                     window._lmxUtils.safeSet(sessionStorage, "podbor_c_" + key, payload);
                 } catch (e2) {}

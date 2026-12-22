@@ -34,11 +34,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.6.3';
+  var LAMPAMAX_VER = '4.6.4';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.6.3',
+    ver: '4.6.4',
     env: {
       isTV: function () {
         try {
@@ -10448,16 +10448,33 @@ if (document.head) document.head.appendChild(css);
     }
   })();
   }
+  function _lmxBootSafe() {
+    try {
+      _lmxBoot();
+      try { localStorage.removeItem('lmx_boot_err'); } catch (eC) {}
+    } catch (eBoot) {
+      try { localStorage.setItem('lmx_boot_err', String((eBoot && (eBoot.stack || eBoot.message)) || eBoot)); } catch (eS) {}
+      if (window.console && console.error) console.error('[LampaMax] Boot error:', eBoot);
+    }
+  }
   if (window.Lampa && window.Lampa.Storage && window.Lampa.Listener) {
-    _lmxBoot();
+    _lmxBootSafe();
   } else {
     var _lmxWaitT = setInterval(function () {
       if (window.Lampa && window.Lampa.Storage && window.Lampa.Listener) {
         clearInterval(_lmxWaitT);
-        _lmxBoot();
+        _lmxBootSafe();
       }
     }, 50);
     setTimeout(function () { clearInterval(_lmxWaitT); }, 15000);
   }
+  setTimeout(function () {
+    var eTxt = '';
+    try { eTxt = localStorage.getItem('lmx_boot_err') || ''; } catch (eR) {}
+    if (!eTxt && window._lmxHotBootErr) eTxt = 'Hot-cache: ' + window._lmxHotBootErr;
+    if (!eTxt) return;
+    if (window.Lampa && Lampa.Noty && typeof Lampa.Noty.show === 'function' && !/script\s*error/i.test(eTxt)) Lampa.Noty.show('LampaMax: ' + String(eTxt).split('\n')[0].slice(0, 120));
+    if (typeof window._lmxLog === 'function') window._lmxLog('ERR', 'BOOT_FAIL: ' + String(eTxt).slice(0, 300));
+  }, 2500);
 
 })();

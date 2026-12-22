@@ -34,11 +34,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.0.5';
+  var LAMPAMAX_VER = '4.0.6';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.0.5',
+    ver: '4.0.6',
     env: {
       isTV: function () {
         try {
@@ -114,7 +114,7 @@
         if (c && !c._lmxNetBound && typeof c.addEventListener === 'function') {
           c._lmxNetBound = true;
           c.addEventListener('change', function () {
-            if (LMX.env.isSlowNet() && window._iptvActiveChannels && typeof window._iptvActiveChannels._switchBackup === 'function' && document.querySelector('.player')) {
+            if (LMX.isSlowNet() && window._iptvActiveChannels && typeof window._iptvActiveChannels._switchBackup === 'function' && document.querySelector('.player')) {
               window._iptvActiveChannels._switchBackup('📶 Слабая сеть — авто-переход на ');
             }
           });
@@ -2841,7 +2841,7 @@
     document.body.classList.toggle('mui-desktop', !tv && !mob && !tab);
     document.body.classList.toggle('mui-portrait', !isLand);
     document.body.classList.toggle('mui-landscape', isLand);
-    document.body.classList.toggle('mui-night-dim', getField('suite_autopilot', true) !== false && window.LMX && LMX.env.isNightTime());
+    document.body.classList.toggle('mui-night-dim', getField('suite_autopilot', true) !== false && window.LMX && LMX.isNightTime());
     colorizeVotes();
     applyTweaks();
   }
@@ -5171,7 +5171,7 @@
       k += Math.abs(sh - tShift);
       return k;
     },
-    maxDeviceQrank: function maxDeviceQrank() { if (Lampa.Storage.get('suite_autopilot', true) === false) return 4; var dpr = window.devicePixelRatio || 1; var maxPx = Math.max((window.screen && window.screen.width) || window.innerWidth || 1920, (window.screen && window.screen.height) || window.innerHeight || 1080) * dpr; var scrCap = maxPx >= 2560 ? 4 : (maxPx >= 1600 ? 3 : (maxPx >= 1100 ? 2 : 0)); if (window.LMX && LMX.env && LMX.env.isSlowNet()) return Math.min(scrCap, 2); var savedCap = parseInt(localStorage.getItem('lmx_codec_cap') || '0', 10); if (savedCap >= 2 && savedCap <= 4) scrCap = Math.min(scrCap, savedCap); if (String(Lampa.Storage.get('suite_perf_mode', 'lite')) === 'lite') scrCap = Math.min(scrCap, 2); return scrCap; },
+    maxDeviceQrank: function maxDeviceQrank() { if (Lampa.Storage.get('suite_autopilot', true) === false) return 4; var dpr = window.devicePixelRatio || 1; var maxPx = Math.max((window.screen && window.screen.width) || window.innerWidth || 1920, (window.screen && window.screen.height) || window.innerHeight || 1080) * dpr; var scrCap = maxPx >= 2560 ? 4 : (maxPx >= 1600 ? 3 : (maxPx >= 1100 ? 2 : 0)); if (window.LMX && LMX.env && LMX.isSlowNet()) return Math.min(scrCap, 2); var savedCap = parseInt(localStorage.getItem('lmx_codec_cap') || '0', 10); if (savedCap >= 2 && savedCap <= 4) scrCap = Math.min(scrCap, savedCap); if (String(Lampa.Storage.get('suite_perf_mode', 'lite')) === 'lite') scrCap = Math.min(scrCap, 2); return scrCap; },
     pick: function pick(list, prefs, defq, tShift) {
       var pref_url = QualityPref.get(list[0]._dedup_base) || '';
       var best = pref_url ? list.filter(function (c) { return c.url == pref_url; })[0] : null;

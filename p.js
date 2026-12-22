@@ -34,11 +34,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.3.9';
+  var LAMPAMAX_VER = '4.4.0';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.3.9',
+    ver: '4.4.0',
     env: {
       isTV: function () {
         try {
@@ -3262,7 +3262,7 @@ window.__lmxAp410 = (function () {
       '.mui-next-card__cancel{width:1.75em;height:1.75em;border-radius:50%;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:0.85em;opacity:0.8;flex-shrink:0}',
       '.mui-next-card__bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,0.12)}.mui-next-card__bar>div{height:100%;width:0;background:var(--mui-accent,#38bdf8);transition:width 0.6s linear}',
       '.settings-param-title{margin-top:0.85em !important;padding:0.45em 0.75em !important;border-radius:0.65em !important;background:rgba(255,255,255,0.05) !important;border-left:3px solid var(--mui-accent,#38bdf8) !important;font-weight:700 !important}',
-      '.selectbox-item__subtitle{word-break:break-word;overflow-wrap:anywhere}','.full-start__poster,.full-start-new__poster,.full-start__poster img,.full-start-new__poster img{-webkit-mask-image:none !important;mask-image:none !important;filter:none !important}','.full-start__background,.full-start-new__background,.background{filter:none !important;-webkit-filter:none !important}'
+      '.selectbox-item__subtitle{word-break:break-word;overflow-wrap:anywhere}','.full-start__poster,.full-start-new__poster,.full-start__poster img,.full-start-new__poster img{-webkit-mask-image:none !important;mask-image:none !important;filter:none !important}','.full-start__background,.full-start-new__background,.background{filter:none !important;-webkit-filter:none !important}','.iptv-channel{position:relative !important;overflow:hidden !important;background:rgba(16,22,34,0.82) !important}','.iptv-channel__progress{position:absolute !important;left:0 !important;right:0 !important;bottom:0 !important;width:100% !important;height:3px !important;margin:0 !important;border-radius:0 !important;background:rgba(255,255,255,0.12) !important}','.iptv-channel__progress>div{height:100% !important;border-radius:0 !important;background:linear-gradient(90deg,var(--mui-accent,#38bdf8),#60a5fa) !important}','.iptv-channel__badge.is-4k{background:rgba(245,158,11,0.22) !important;border-color:rgba(245,158,11,0.55) !important;color:#fbbf24 !important}','.iptv-channel__badge.is-fhd{background:rgba(56,189,248,0.2) !important;border-color:rgba(56,189,248,0.5) !important;color:#7dd3fc !important}'
     ].join('');
     var style = document.createElement('style');
     style.id = 'modern-ui-styles';
@@ -6819,7 +6819,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
           var q = element._dedup_quality || "", hd = Utils.isHD(element.name);
           if (q === "uhd" || q === "fhd" || q === "hd" || hd || Filters.isHD(element)) {
             var badge = document.createElement("span");
-            var bCls = q === "uhd" ? " is-4k" : (q === "fhd" ? " is-fhd" : "");
+            var mCnt0 = (Dedup.mergedOf(element) || []).length; var bCls = q === "uhd" ? " is-4k" : ((q === "fhd" || mCnt0 > 1) ? " is-fhd" : "");
             badge.addClass("iptv-channel__badge" + bCls);
             var bText = q === "uhd" ? "4K" : q === "fhd" ? "FHD" : (hd || "HD").toUpperCase();
             if (element._dedup_variant === "50") bText += " 50";
@@ -6884,7 +6884,7 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
               if (np) {
                 var pct = EPG.timeline(element, np);
                 if (pct > 0 && pct <= 100) { progressWrap.addClass("visible"); progressFill.style.width = pct + "%"; }
-                if (np.title) { progLine.text(Lampa.Utils.parseTime(np.start).time + " · " + Utils.clear(np.title)); progLine.addClass("visible"); }
+                if (np.title) { progLine.text(Utils.clear(np.title)); progLine.addClass("visible"); }
               }
             };
             var mk = String(element.id || element.name || '').toLowerCase();

@@ -34,11 +34,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.0.3';
+  var LAMPAMAX_VER = '4.0.4';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.0.3',
+    ver: '4.0.4',
     env: {
       isTV: function () {
         try {
@@ -1453,7 +1453,7 @@
         }
       },
       applyPerf: function (mode) {
-        if (['lite', 'medium', 'max'].indexOf(mode) < 0) return;
+        if (['lite', 'max'].indexOf(mode) < 0) return;
         Object.keys(registry).forEach(function (id) {
           var cfg = registry[id];
           if (cfg && cfg.perf && cfg.perf[mode] !== undefined) {
@@ -5504,10 +5504,10 @@
             return a[_this3.key()] == favorite[_this3.key()];
           });
           if (find) {
+            try { var ub = Compat.object('lmx_unfav_blk'); ub[Utils.clearChannelName(favorite.name).toLowerCase()] = Date.now(); Compat.set('lmx_unfav_blk', ub); } catch (eUb) {}
             if (Utils.canUseDB()) {
               DB.deleteData('favorites', favorite[_this3.key()]).then(function () {
                 Lampa.Arrays.remove(favorites, find);
-                try { var ub = Compat.object('lmx_unfav_blk'); ub[Utils.clearChannelName(favorite.name).toLowerCase()] = Date.now(); Compat.set('lmx_unfav_blk', ub); } catch (eUb) {}
                 Sync.saveFavorites();
                 resolve();
               })["catch"](reject);
@@ -7829,8 +7829,6 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         if (!Array.isArray(data.playlist.menu)) data.playlist.menu = [];
         if (!Array.isArray(data.playlist.channels)) data.playlist.channels = [];
 
-        var hdDeskEl = this.html && this.html.find('.iptv-menu__hd-desk');
-        if (hdDeskEl) hdDeskEl.toggleClass('active', !!Compat.field('iptv_only_hd', false));
         this.menu.empty(); this.backLi = null; this.retroBackLi = null; this.subBackLi = null; this.subFolders = {}; this.subLi = {};
         var search_item = {
           name: Lampa.Lang.translate('search'),
@@ -7840,7 +7838,6 @@ window._lmxClearIptvMem = function () { _logoCache = { ok: {}, bad: {}, count: 0
         this._current_channels = data.playlist.channels;
         this._search_item = search_item;
         window._lmxActiveMenuObj = this;
-        var plTitle = guessPlaylistName(data) || Lampa.Lang.translate('player_playlist'); this.html.find('.iptv-menu__title').text(plTitle);
         data.playlist.menu = data.playlist.menu.filter(function (m) {
           return !(m.search || m.favorites || m.recent);
         });
@@ -9174,6 +9171,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
     var _hasTouch = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
     window.iptv_mobile = !Compat.isTV() && _hasTouch && Math.min(window.innerWidth, window.innerHeight) <= 1050;
     var onResize = function () {
+      if (document.body && document.body.classList.contains('keyboard--open')) return;
       var _hasTouch = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
     window.iptv_mobile = !Compat.isTV() && _hasTouch && Math.min(window.innerWidth, window.innerHeight) <= 1050;
       if (html) { html.toggleClass('iptv-mobile', window.iptv_mobile); if (window.innerWidth > window.innerHeight) { var exp = html.querySelector('.iptv-content__details.is-expanded'); if (exp) exp.classList.remove('is-expanded'); } }var nb = document.querySelector('.navigation-bar');var hd = document.querySelector('.head');if (document.body) document.body.classList.toggle('iptv-has-navbar', !!nb);if (window.iptv_mobile && html) {  var topH = hd ? hd.getBoundingClientRect().height : 54;  var botH = (nb && nb.offsetHeight) ? nb.getBoundingClientRect().height : 0;  html.style.setProperty('--iptv-top-h', Math.round(topH) + 'px');  html.style.setProperty('--iptv-bot-h', Math.round(botH) + 'px');  var sbs = html.querySelectorAll('.scroll__body'); for (var si = 0; si < sbs.length; si++) { sbs[si].style.transform = ''; }}
@@ -9512,7 +9510,7 @@ var isDig = (code >= 48 && code <= 57) || (code >= 96 && code <= 105);
       Compat.set('iptv_only_hd', false);
       Compat.set('iptv_auto_groups', true);
       Compat.set('iptv_dedup_quality', true);
-      Compat.set('iptv_default_quality', 'hd');
+      Compat.set('iptv_default_quality', 'auto');
       Compat.set('iptv_hide_foreign', true);
       Compat.set('iptv_hide_retro', false);
       Compat.set('iptv_reg_seen', {});

@@ -34,11 +34,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.5.4';
+  var LAMPAMAX_VER = '4.5.7';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.5.4',
+    ver: '4.5.7',
     env: {
       isTV: function () {
         try {
@@ -676,7 +676,7 @@
           for (var i = 0; i < all.length; i++) checkEl(all[i]);
         }
       };
-      setInterval(function () { if (!document.hidden && document.body) killScriptErrDom(document.body); }, 700);
+      setInterval(function () { if (!document.hidden && document.body) killScriptErrDom(document.body); }, 5000);
       if (typeof MutationObserver !== 'undefined') {
         var obs = new MutationObserver(function (muts) {
           for (var i = 0; i < muts.length; i++) {
@@ -1794,7 +1794,8 @@
           if (ev && ev.name === 'modern_ui') setTimeout(function () { var d = document.querySelector('.settings-param[data-name="modern_ui_accent"] .settings-param__descr'); if (d && window._muiCurPhaseName) d.textContent = 'Сейчас по времени суток: ' + window._muiCurPhaseName; }, 40);
         });
       }
-      setInterval(updateHubLogBadges, 1500);
+      setInterval(updateHubLogBadges, 5000);
+        if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Hub badge poll tuned: 1500ms -> 5000ms');
     }
     Lampa.SettingsApi.addParam({
       component: 'lampa_suite_hub',
@@ -2053,14 +2054,17 @@ window.__lmxAp410 = (function () {
     var _nc = navigator.connection; if (state.probing || Date.now() - state.lastProbe < 480000 || (_nc && (_nc.saveData || _nc.effectiveType === '2g'))) return;
     state.probing = true; state.lastProbe = Date.now();
     var t0 = performance.now();
-    fetch('https://raw.githubusercontent.' + 'com/abracadabrazRU/lampamax/main/p.js?t=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { return r.text(); })
-      .then(function (t) {
-        var dt = (performance.now() - t0) / 1000;
-        if (dt > 0.01 && t && t.length > 500) state.mbps = Number((((t.length * 8) / dt) / 1000000).toFixed(1));
-      })
-      .catch(function () { if (state.mbps === null) state.mbps = 3.0; })
-      .finally(function () { state.probing = false; });
+    var _pc = (typeof AbortController === 'function') ? new AbortController() : null;
+    var _done = function (n) { var dt = (performance.now() - t0) / 1000; if (dt > 0.01 && n > 500) state.mbps = Number((((n * 8) / dt) / 1000000).toFixed(1)); state.probing = false; if (window._lmxLog) window._lmxLog('INFO', 'Net probe: ' + n + ' bytes sample -> ' + state.mbps + ' Mbps'); };
+    var _fail = function () { if (state.mbps === null) state.mbps = 3.0; state.probing = false; };
+    fetch('https://raw.githubusercontent.' + 'com/abracadabrazRU/lampamax/main/p.js?t=' + Date.now(), { cache: 'no-store', signal: _pc ? _pc.signal : undefined })
+      .then(function (r) {
+        if (r && r.body && r.body.getReader) {
+          var _rd = r.body.getReader(), _n = 0;
+          var _pump = function (chunk) { _n += chunk.value ? chunk.value.length : 0; if (_n >= 262144 || chunk.done) { if (_pc) try { _pc.abort(); } catch (eA) {} _done(_n); return; } _rd.read().then(_pump)['catch'](_fail); };
+          _rd.read().then(_pump)['catch'](_fail);
+        } else r.text().then(function (t) { _done(t.length); })['catch'](_fail);
+      })['catch'](_fail);
   }
 
   function speedRank() {
@@ -2168,7 +2172,8 @@ window.__lmxAp410 = (function () {
   try { var _nc2 = navigator.connection; if (_nc2 && _nc2.addEventListener) _nc2.addEventListener('change', function () { ap.state.cap = 4; ap.state.streak = 0; ap.state.lastProbe = 0; ap.state.mbps = null; }); } catch (e) {}
   if (window._lmxAssert) window._lmxAssert('CFG_WARN', typeof ap.speedRank === 'function', 'Autopilot speedRank missing');
   setTimeout(ap.probe, 2500);
-  var _hkT = setInterval(function () { hook(); if (window.Lampa && Lampa.Player && Lampa.Player.__lmx410Installed) clearInterval(_hkT); }, 1500);
+  var _hkN = 0;
+  var _hkT = setInterval(function () { hook(); if (window.Lampa && Lampa.Player && Lampa.Player.__lmx410Installed) clearInterval(_hkT); else if (++_hkN > 200) { clearInterval(_hkT); if (typeof window._lmxLog === 'function') window._lmxLog('INFO', 'Autopilot hook poll stopped after 5 min (Player not found)'); } }, 1500);
   hook();
 })(window.__lmxAp410);
 
@@ -3297,7 +3302,7 @@ window.__lmxAp410 = (function () {
           undoBtn.style.bottom = '2.2em';
           undoBtn.innerHTML = '<div class="mui-next-card__row"><span class="mui-next-card__ico">↩️</span><span class="mui-next-card__txt">Вернуть заставку</span></div>';
           var doUndo = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); vid.currentTime = prevT; window._lmxAutoSkipSeries = 0; undoBtn.remove(); };
-          undoBtn.onclick = doUndo; undoBtn.addEventListener('touchstart', doUndo, { passive: true }); $(undoBtn).on('hover:enter', doUndo);
+          undoBtn.onclick = doUndo; $(undoBtn).on('hover:enter', doUndo);
           player.appendChild(undoBtn);
           setTimeout(function () { if (undoBtn.parentNode) undoBtn.remove(); }, 8000);
           return;
@@ -3321,7 +3326,7 @@ window.__lmxAp410 = (function () {
               if (cBtn) {
                 var cancelFn = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); vid._muiOutroSkipped = true; skipBtn.remove(); };
                 cBtn.onclick = cancelFn;
-                cBtn.addEventListener('touchstart', cancelFn, { passive: true });
+                
               }
             }
             var doSkip = function (e) {
@@ -3334,7 +3339,7 @@ window.__lmxAp410 = (function () {
               skipBtn.remove();
             };
             skipBtn.onclick = doSkip;
-            skipBtn.addEventListener('touchstart', doSkip, { passive: true });
+            
             $(skipBtn).on('hover:enter', doSkip);
           }
           if (mode === 'outro') {

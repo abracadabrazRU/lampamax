@@ -34,11 +34,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '3.8.1';
+  var LAMPAMAX_VER = '3.8.7';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '3.8.1',
+    ver: '3.8.7',
     env: {
       isTV: function () {
         try {
@@ -1451,7 +1451,8 @@
       iptv_category_ttl: [['0', '15', '30', '120', '-1'], '30'],
       iptv_channel_sort: [['default', 'name', 'hd', 'hd_alpha'], 'hd_alpha'],
       iptv_default_quality: [['best', 'uhd', 'fhd', 'hd', 'sd'], 'hd'],
-      podbor_v2_sort: [['new', 'popularity', 'rating', 'default'], 'new']
+      podbor_v2_sort: [['new', 'popularity', 'rating', 'default'], 'new'],
+      tmdb_proxy_smart: [['auto', 'on', 'off'], 'auto']
     };
     function validateAllSettings() {
       try {
@@ -1702,7 +1703,7 @@
             for (var i = 0; i < prefixes.length; i++) { if (k.indexOf(prefixes[i]) === 0) { localStorage.removeItem(k); try { if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.remove === 'function') Lampa.Storage.remove(k); } catch (eRem) {} break; } }
           });
           localStorage.removeItem('iptv_def_hidden_v5');
-          var allDefaults = { suite_start_screen: 'main', suite_mod_iptv: true, suite_mod_ui: true, suite_mod_collections: true, suite_mod_proxy: true, suite_skip_intro: true, suite_autopilot: true, suite_auto_backup_logs: true, modern_ui_mode: 'lite', modern_ui_accent: 'ice', modern_ui_color_votes: true, modern_ui_color_buttons: true, modern_ui_player_clock: false, modern_ui_clock_pos: 'tr', modern_ui_hide_trailers: false, modern_ui_reload_btn: true, modern_ui_back_btn: 'auto', modern_ui_hide_dups: true, modern_ui_trailer_source: 'ask', podbor_v2_sort: 'new', podbor_v2_tmdb_movie: '2', podbor_v2_tmdb_tv: '2', podbor_v2_ru_movie: '2', podbor_v2_ru_tv: '2', podbor_v2_en_movie: '2', podbor_v2_en_tv: '2', podbor_v2_cartoons_movie: '2', podbor_v2_cartoons_tv: '2', podbor_v2_kr_tv: '2', podbor_v2_anime_movie: '0', podbor_v2_anime_tv: '0', iptv_card_design: 'adaptive_lite', iptv_category_ttl: '30', iptv_channel_sort: 'hd_alpha', iptv_only_hd: false, iptv_auto_groups: true, iptv_dedup_quality: true, iptv_default_quality: 'hd', iptv_hide_foreign: true, iptv_hide_orig_only: false, iptv_hide_retro: false, iptv_adult_subgroups: true, iptv_favorite_save: 'url', iptv_favorite_sort: 'add', iptv_sync_backup: true, iptv_use_db: 'indexdb', iptv_reg_seen: {}, iptv_hidden_channels: {}, iptv_channel_moves: {}, iptv_quality_pref: {}, iptv_hd_marks: [], iptv_pilot_book: { playlist: '', channel: -1, category: 'all' }, iptv_hidden_groups: ['Кино и Сериалы · Индия и Турция', 'Спорт · Прямые трансляции (Event / Live)', 'Региональные', 'Религиозные'], iptv_guide_url: '', iptv_guide_plurl: '', iptv_guide_offset: '0' };
+          var allDefaults = { suite_start_screen: 'main', suite_mod_iptv: true, suite_mod_ui: true, suite_mod_collections: true, suite_mod_proxy: true, suite_skip_intro: true, suite_autopilot: true, suite_auto_backup_logs: true, modern_ui_mode: 'lite', modern_ui_accent: 'ice', modern_ui_color_votes: true, modern_ui_color_buttons: true, modern_ui_player_clock: false, modern_ui_clock_pos: 'tr', modern_ui_hide_trailers: false, modern_ui_reload_btn: true, modern_ui_back_btn: 'auto', modern_ui_hide_dups: true, modern_ui_trailer_source: 'ask', podbor_v2_sort: 'new', podbor_v2_tmdb_movie: '2', podbor_v2_tmdb_tv: '2', podbor_v2_ru_movie: '2', podbor_v2_ru_tv: '2', podbor_v2_en_movie: '2', podbor_v2_en_tv: '2', podbor_v2_cartoons_movie: '2', podbor_v2_cartoons_tv: '2', podbor_v2_kr_tv: '2', podbor_v2_anime_movie: '0', podbor_v2_anime_tv: '0', iptv_card_design: 'adaptive_lite', iptv_category_ttl: '30', iptv_channel_sort: 'hd_alpha', iptv_only_hd: false, iptv_auto_groups: true, iptv_dedup_quality: true, iptv_default_quality: 'hd', iptv_hide_foreign: true, iptv_hide_orig_only: false, iptv_hide_retro: false, iptv_adult_subgroups: true, iptv_favorite_save: 'url', iptv_favorite_sort: 'add', iptv_sync_backup: true, iptv_use_db: 'indexdb', iptv_reg_seen: {}, iptv_hidden_channels: {}, iptv_channel_moves: {}, iptv_quality_pref: {}, iptv_hd_marks: [], iptv_pilot_book: { playlist: '', channel: -1, category: 'all' }, iptv_hidden_groups: ['Кино и Сериалы · Индия и Турция', 'Спорт · Прямые трансляции (Event / Live)', 'Региональные', 'Религиозные'], iptv_guide_url: '', iptv_guide_plurl: '', iptv_guide_offset: '0', tmdb_proxy_smart: 'auto' };
           Object.keys(allDefaults).forEach(function (ik) { try { Lampa.Storage.set(ik, allDefaults[ik]); } catch (eSet) {} });
           localStorage.removeItem('suite_perf_mode'); localStorage.removeItem('suite_cache_mode'); localStorage.setItem('iptv_def_hidden_v5', '1');
                     var defParams = { update: 'always', update_time: 0, loading: 'lampa', _cub_try: 0 }, ids = {}, customList = JSON.parse(localStorage.getItem('iptv_playlist_custom') || '[]');
@@ -1807,6 +1808,7 @@
     if (window.plugin_tmdb_proxy_fast_ready) return;
     window.plugin_tmdb_proxy_fast_ready = true;
 
+    function addPreconnect(h){try{if(!h||!document.head)return;var u="https://"+h.replace(/\/+$/,"");if(document.querySelector('link[data-lmx-pre="'+u+'"]'))return;var l1=document.createElement("link");l1.rel="preconnect";l1.href=u;l1.crossOrigin="anonymous";l1.setAttribute("data-lmx-pre",u);var l2=document.createElement("link");l2.rel="dns-prefetch";l2.href=u;document.head.appendChild(l1);document.head.appendChild(l2);}catch(e){}}
     function isRu() {
       try { return String((Lampa.Storage && Lampa.Storage.get('language', 'ru')) || 'ru').toLowerCase() === 'ru'; } catch (e) { return true; }
     }
@@ -1840,7 +1842,7 @@
             if (!settled && im.naturalWidth > 0) {
               settled = true;
               stat[m].banned = false; stat[m].errors = [];
-              Storage.set('tmdb_img_mirror', m);
+              Storage.set('tmdb_img_mirror', m); addPreconnect(m);
               if (window._lmxLog) window._lmxLog('INFO', 'TMDB fast mirror selected: ' + m);
             }
           };
@@ -1901,7 +1903,7 @@
         path_api_backup: 'tmdbapi.bylampa.online/3/'
       };
 
-      var IMG = new ImageMirror(); setTimeout(function () { IMG.probeFastest(); }, 350); window.addEventListener('online', function () { backupUntil = 0; IMG.probeFastest(); });
+      if(isRu()&&localStorage.getItem("proxy_tmdb")===null)Storage.set("proxy_tmdb",true); var IMG = new ImageMirror(); var smartImgOk = sessionStorage.getItem("lmx_sp_img")==="1", smartApiOk = sessionStorage.getItem("lmx_sp_api")==="1", _lastSpTs = 0; function probeSmartProxy(force){var m=Storage.get("tmdb_proxy_smart","auto");if(m==="on"){smartImgOk=smartApiOk=false;Storage.set("proxy_tmdb",true);IMG.probeFastest();return;}if(m==="off"){smartImgOk=smartApiOk=true;Storage.set("proxy_tmdb",false);return;}if(!force&&Date.now()-_lastSpTs<15000)return;_lastSpTs=Date.now();var d1=false,im=new Image(),t1=setTimeout(function(){if(d1)return;d1=true;im.src="";smartImgOk=false;sessionStorage.setItem("lmx_sp_img","0");Storage.set("proxy_tmdb",true);IMG.probeFastest();},950);im.onload=function(){if(d1)return;d1=true;clearTimeout(t1);smartImgOk=true;sessionStorage.setItem("lmx_sp_img","1");addPreconnect("image.tmdb.org");if(smartApiOk)Storage.set("proxy_tmdb",false);};im.onerror=function(){if(d1)return;d1=true;clearTimeout(t1);smartImgOk=false;sessionStorage.setItem("lmx_sp_img","0");Storage.set("proxy_tmdb",true);IMG.probeFastest();};im.src="https://image.tmdb.org/t/p/w92/wwemzKWzjKYJFfCeiB57q3r4Bcm.png?t="+Date.now();if(typeof fetch==="function"){var ac=typeof AbortController!=="undefined"?new AbortController():null,t2=setTimeout(function(){if(ac)try{ac.abort();}catch(e){}smartApiOk=false;sessionStorage.setItem("lmx_sp_api","0");Storage.set("proxy_tmdb",true);},950);fetch("https://api.themoviedb.org/3/configuration?t="+Date.now(),ac?{signal:ac.signal}:{}).then(function(){clearTimeout(t2);smartApiOk=true;sessionStorage.setItem("lmx_sp_api","1");addPreconnect("api.themoviedb.org");if(smartImgOk)Storage.set("proxy_tmdb",false);},function(){clearTimeout(t2);smartApiOk=false;sessionStorage.setItem("lmx_sp_api","0");Storage.set("proxy_tmdb",true);});}} addPreconnect(tmdb_proxy.path_api.split("/")[0]); addPreconnect(tmdb_proxy.path_api_backup.split("/")[0]); setTimeout(probeSmartProxy, 200); window.addEventListener('online', function () { backupUntil = 0; probeSmartProxy(); });
       var backupUntil = 0;
 
       function filter(u) {
@@ -1912,7 +1914,7 @@
 
       if (TMDB) {
         TMDB.image = function (url) {
-          var base = Utils.protocol() + 'image.tmdb.org/' + url;
+          var c=navigator.connection;if(c&&(c.saveData||/2g|3g/.test(c.effectiveType||"")))url=String(url).replace("/w500/","/w342/"); var base = Utils.protocol() + 'image.tmdb.org/' + url;
           var target = Storage.field('proxy_tmdb') ? Utils.protocol() + IMG.current() + url : base;
           return filter(target);
         };
@@ -1924,9 +1926,9 @@
           var target = Storage.field('proxy_tmdb') ? Utils.protocol() + apiDomain + url : base;
           return filter(target);
         };
-        if (!window._tmdbFetchPilotInstalled && typeof window.fetch === 'function') { window._tmdbFetchPilotInstalled = true; var origFetch = window.fetch; window.fetch = function (res, opts) { var u = typeof res === 'string' ? res : (res && res.url ? res.url : ''); if (u && u.indexOf(tmdb_proxy.path_api) !== -1 && Lampa.Storage.get('suite_autopilot', true) !== false) { var t0 = Date.now(); return origFetch.apply(this, arguments).then(function (r) { if (Date.now() - t0 > 2200) { if (++slowApiHits >= 2) { slowApiHits = 0; backupUntil = Date.now() + 120000; } } else slowApiHits = 0; return r; }, function (err) { if (err && err.name === 'AbortError') throw err; backupUntil = Date.now() + 120000; throw err; }); } return origFetch.apply(this, arguments); }; }
+        if (!window._tmdbFetchPilotInstalled && typeof window.fetch === 'function') { window._tmdbFetchPilotInstalled = true; var origFetch = window.fetch; window.fetch = function (res, opts) { var u = typeof res === 'string' ? res : (res && res.url ? res.url : ''); if (u && u.indexOf(tmdb_proxy.path_api) !== -1 && Lampa.Storage.get('suite_autopilot', true) !== false) { var t0 = Date.now(); return origFetch.apply(this, arguments).then(function (r) { if (Date.now() - t0 > 1100) { backupUntil = Date.now() + 180000; addPreconnect(tmdb_proxy.path_api_backup.split("/")[0]); } return r; }, function (err) { if (err && err.name === 'AbortError') throw err; backupUntil = Date.now() + 120000; throw err; }); } return origFetch.apply(this, arguments); }; }
 
-        if (!window._tmdbXhrPilot && typeof XMLHttpRequest !== 'undefined') { window._tmdbXhrPilot = true; var _oO = XMLHttpRequest.prototype.open, _oS = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.open = function (m, u) { this._tU = String(u || ''); return _oO.apply(this, arguments); }; XMLHttpRequest.prototype.send = function () { var x = this; x.addEventListener('loadend', function () { if (!x._lmxAborted && x._tU && x._tU.indexOf(tmdb_proxy.path_api) !== -1 && (x.status === 0 || x.status === 403 || x.status === 429 || x.status >= 500)) backupUntil = Date.now() + 180000; }); return _oS.apply(this, arguments); }; }
+        if (!window._tmdbXhrPilot && typeof XMLHttpRequest !== 'undefined') { window._tmdbXhrPilot = true; var _oO = XMLHttpRequest.prototype.open, _oS = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.open = function (m, u) { this._tU = String(u || ''); return _oO.apply(this, arguments); }; XMLHttpRequest.prototype.send = function () { var x = this; x.addEventListener('loadend', function () { if (!x._lmxAborted && x._tU && x._tU.indexOf(tmdb_proxy.path_api) !== -1 && (x.status === 0 || x.status === 403 || x.status === 429 || x.status === 451 || x.status >= 500)) backupUntil = Date.now() + 180000; }); return _oS.apply(this, arguments); }; }
         TMDB.broken = function (url) {
           IMG.broken(url);
           if (url && url.indexOf(tmdb_proxy.path_api) !== -1) {
@@ -1961,6 +1963,7 @@
           icon: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
           name: 'TMDB Proxy Fast'
         });
+        Lampa.SettingsApi.addParam({ component: 'tmdb_proxy_fast', param: { name: 'tmdb_proxy_smart', type: 'select', values: { auto: '🤖 Умный авто-режим (РФ / VPN)', on: '🟢 Всегда включён (зеркала)', off: '🔴 Выключен (напрямую)' }, 'default': 'auto' }, field: { name: 'Режим работы прокси', description: 'Сам включает зеркала в РФ и отключает при включении VPN' }, onChange: function () { probeSmartProxy(true); } });
         Lampa.SettingsApi.addParam({
           component: 'tmdb_proxy_fast',
           param: { type: 'button' },

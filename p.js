@@ -34,11 +34,11 @@
   if (typeof Element !== 'undefined' && !Element.prototype.closest) {  Element.prototype.closest = function (s) {    var el = this;    while (el && el.nodeType === 1) { if (el.matches ? el.matches(s) : (el.msMatchesSelector ? el.msMatchesSelector(s) : false)) return el; el = el.parentElement || el.parentNode; }    return null;  };}if (typeof window !== 'undefined' && !window.requestAnimationFrame) {  window.requestAnimationFrame = window.webkitRequestAnimationFrame || function (cb) { return setTimeout(cb, 16); };}
 
   if (window.plugin_lampamax_ready) return;
-  var LAMPAMAX_VER = '4.3.7';
+  var LAMPAMAX_VER = '4.3.8';
   function _lmxBoot() {
   /* === [MOD:01_CORE_ENV] === */
   var LMX = window.LMX = window.LMX || {
-    ver: '4.3.7',
+    ver: '4.3.8',
     env: {
       isTV: function () {
         try {
@@ -3410,6 +3410,24 @@ window.__lmxAp410 = (function () {
     applyTheme();
     initPlayerClock();
     setTimeout(function () { addHeaderAndMenuButtons(); applyTweaks(); }, 1200);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden || !document.body) return;
+      if (!document.body.classList.contains('mui-mobile') && !document.body.classList.contains('mui-tablet')) return;
+      setTimeout(function () {
+        if (!document.querySelector('.settings__content')) document.body.classList.remove('settings--open');
+        if (!document.querySelector('.modal__content')) document.body.classList.remove('modal--open');
+        if (!document.querySelector('.selectbox__content')) document.body.classList.remove('selectbox--open');
+        var act = document.querySelector('.activity--active');
+        if (act) {
+          var scs = act.querySelectorAll('.scroll, .scroll__content, .iptv-content__channels');
+          for (var i = 0; i < scs.length; i++) {
+            scs[i].style.touchAction = 'pan-y';
+            scs[i].style.overflowY = 'auto';
+          }
+        }
+        applyTheme();
+      }, 250);
+    });
     if (Lampa.Listener && typeof Lampa.Listener.follow === 'function') {
       Lampa.Listener.follow('activity', function (ev) {
         requestAnimationFrame(function () { colorizeVotes(); applyTweaks(); });
@@ -3421,7 +3439,21 @@ window.__lmxAp410 = (function () {
       
 
     }
-    try { window.addEventListener('resize', applyTheme); window.addEventListener('orientationchange', function () { setTimeout(applyTheme, 200); }); } catch (e) {}
+    try { window.addEventListener('resize', applyTheme); window.addEventListener('orientationchange', function () {
+      var act = document.querySelector('.activity--active');
+      var sc = act ? act.querySelector('.scroll__content, .scroll') : null;
+      var sb = act ? act.querySelector('.scroll__body') : null;
+      var wasTop = !sc || (sc.scrollTop || 0) < 120;
+      setTimeout(function () {
+        applyTheme();
+        if (wasTop && (document.body.classList.contains('mui-mobile') || document.body.classList.contains('mui-tablet'))) {
+          if (sc) sc.scrollTop = 0;
+          if (sb && sb.style && sb.style.transform && sb.style.transform.indexOf('translate3d') !== -1) {
+            sb.style.transform = 'translate3d(0px, 0px, 0px)';
+          }
+        }
+      }, 240);
+    }); } catch (e) {}
   }
 
   window._muiSettingsWarmup = function () { try { window._muiCachedGroups = collectGroupedPlugins(); applyTheme(); } catch (e) {} };
